@@ -67,7 +67,7 @@ button:disabled {
   opacity: 0.3;
   pointer-events: none;
 }
-svg:not(#world) {
+button svg {
   width: 1.3em;
   height: 1.3em;
   flex: none;
