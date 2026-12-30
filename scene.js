@@ -1,6 +1,6 @@
 const el = (id) => document.getElementById(id);
 const labels = { in: "IN", out: "OUT" };
-const positions = { home: [721, 730], in: [350, 625], out: [1098, 625] };
+const positions = { home: [721, 655], in: [350, 625], out: [1098, 625] };
 let current = "home",
   facing = 1,
   ram = {};
@@ -27,8 +27,8 @@ el("bubbles").innerHTML = [632, 702, 744, 798]
   )
   .join("");
 function bench(x, key, v) {
-  positions[key] = [x, 712];
-  return `<g transform="translate(${x} 829)" data-table="${key}" role="button" aria-label="Table ${key}">
+  positions[key] = [x, 638];
+  return `<g transform="translate(${x} 856)" data-table="${key}" role="button" aria-label="Table ${key}">
  <ellipse rx="101" ry="37" cy="27" fill="#7b4d27" opacity=".28"/>
  <rect x="-89" y="-58" width="178" height="98" rx="24" fill="#365450" stroke="#253837" stroke-width="6"/>
  <rect x="-99" y="-95" width="198" height="74" rx="32" fill="#e1a15b" stroke="#624633" stroke-width="6"/>
@@ -37,7 +37,17 @@ function bench(x, key, v) {
 }
 function doors(state, input) {
   const v = input[state.read];
-  el("inShutter").style.transform = v == null ? "" : "scaleY(0)";
+  const shutter = el("inShutter");
+  shutter.style.transform = v == null ? "" : "scaleY(0)";
+  if (
+    v != null &&
+    state.place === "in" &&
+    !matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    shutter.animate([{ transform: "scaleY(1)" }, { transform: "scaleY(0)" }], {
+      duration: 165,
+    });
+  }
   el("inChip").innerHTML = chip(v, 198, 455);
   el("outShutter").style.transform = "";
   el("outChip").innerHTML = "";
@@ -70,6 +80,8 @@ function place(x, y, phase = 0) {
 }
 export function display(s, input, reset = false) {
   if (reset) facing = 1;
+  else if (s.place === "in") facing = -1;
+  else if (s.place === "out") facing = 1;
   current = s.place;
   const entries = Object.entries(s.ram);
   if (ram !== s.ram) {
@@ -98,7 +110,7 @@ export function travel(s, next, op) {
         u = Math.max(0, (ms - walk) / action);
       place(
         x + (tx - x) * t,
-        y + (ty - y) * t + 35 * Math.sin(t * Math.PI),
+        y + (ty - y) * t + 14 * Math.sin(t * Math.PI),
         t === 1 ? 0 : ms / 48,
       );
       if (op === "SEND" && s.hand != null) {

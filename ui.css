@@ -779,3 +779,32 @@ dialog.atlas {
     animation: none !important;
   }
 }
+#blocks .block,
+.target .block {
+  touch-action: pan-y;
+}
+#blocks,
+#scroll {
+  overscroll-behavior: contain;
+}
+#blocks .block {
+  min-height: calc(var(--row) - 7px);
+}
+@media (max-aspect-ratio: 1/1), (max-width: 680px) and (min-height: 510px) {
+  #stage {
+    width: min(100cqw, 133cqh);
+    transform: none;
+  }
+}
+@media (max-width: 360px) {
+  .row .block {
+    gap: 0.23em;
+    padding: 0 0.22em;
+  }
+  .arg {
+    padding: 0.2em !important;
+  }
+  #editor header small {
+    font-size: 0.64rem;
+  }
+}

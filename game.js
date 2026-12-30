@@ -1,7 +1,7 @@
 import { levels, wings } from "./levels.js";
 import { start, step, run, validate, branches, memory } from "./engine.js";
 import { icon, help } from "./icons.js";
-import { display, travel } from "./scene.js";
+import { display, travel } from "./scene.js?v=0.1.1";
 const $ = (id) => document.getElementById(id);
 const dialog = document.querySelector("dialog"),
   article = document.querySelector("article");
@@ -402,7 +402,7 @@ function popup(html, atlas = false) {
 }
 function map() {
   popup(
-    "<small>Loopshift  ·  v0.1.0</small><h2>Mission map · " +
+    "<small>Loopshift  ·  v0.1.1</small><h2>Mission map · " +
       Object.keys(data.solved).length +
       " / " +
       levels.length +
@@ -442,6 +442,7 @@ for (const id of [
   "guide",
 ])
   $(id).innerHTML = icon(id);
+$("map").onclick = map;
 $("hint").onclick = () =>
   popup(
     "<small>Lab note " +
@@ -454,7 +455,7 @@ $("hint").onclick = () =>
   );
 $("guide").onclick = () =>
   popup(
-    "<small>Loopshift · Field guide</small><h2>Milo’s first shift</h2><p>The lab robots are on strike. Program Milo to handle each batch.</p><p>Drag or tap a block. Choose a table or a line when prompted. Tap a parameter to change it. Drag a line out to delete it.</p><p>IN shows the queue. Dashed OUT slots show the target. Solve every batch with the same code.</p>" +
+    "<small>Loopshift · Field guide</small><h2>Milo’s first shift</h2><p>The lab robots are on strike. Program Milo to handle each batch.</p><p>Drag or tap a block. Choose a table or a line when prompted. Tap a parameter to change it. On touchscreens, swipe to scroll or hold briefly before moving a line. Drag a line out to delete it.</p><p>IN shows the queue. Dashed OUT slots show the target. Solve every batch with the same code.</p>" +
       l.ops
         .map((op) => "<p><b>" + op + "</b> · " + help[op] + "</p>")
         .join("") +
@@ -497,6 +498,17 @@ function lineClick(e) {
     remove(i);
     return;
   }
+  const arg = e.target.closest(".arg")?.dataset.arg;
+  if (
+    pending?.kind === "target" &&
+    pending.i === i &&
+    (arg === "n" || arg === "cond")
+  ) {
+    choose(i, arg);
+    pending = { i, kind: "target" };
+    render();
+    return;
+  }
   if (pending?.kind === "target") {
     if (code[pending.i].op === "REPEAT" && i >= pending.i) {
       $("status").textContent = "Choose an earlier line.";
@@ -505,7 +517,7 @@ function lineClick(e) {
     change(pending.i, { target: code[i].id });
     return;
   }
-  const kind = e.target.closest(".arg")?.dataset.arg;
+  const kind = arg;
   if (kind) choose(i, kind);
   else if (memory.includes(code[i].op)) choose(i, "table");
   else if (branches.includes(code[i].op)) choose(i, "target");
@@ -577,6 +589,8 @@ document.addEventListener("pointerdown", (e) => {
     ox: e.clientX,
     oy: e.clientY,
     op: source.dataset.op,
+    started: performance.now(),
+    top: $("scroll").scrollTop,
   };
 });
 document.addEventListener("pointermove", (e) => {
@@ -584,6 +598,21 @@ document.addEventListener("pointermove", (e) => {
   const d = drag;
   d.x = e.clientX;
   d.y = e.clientY;
+  if (!d.ghost && d.i >= 0 && e.pointerType === "touch") {
+    const dy = d.y - d.oy;
+    if (
+      d.scrolling ||
+      (Math.abs(dy) > 6 &&
+        Math.abs(dy) > Math.abs(d.x - d.ox) * 1.5 &&
+        performance.now() - d.started < 170 &&
+        $("scroll").scrollHeight > $("scroll").clientHeight)
+    ) {
+      d.scrolling = true;
+      suppress = true;
+      $("scroll").scrollTop = d.top - dy;
+      return;
+    }
+  }
   if (!d.ghost && Math.hypot(d.x - d.ox, d.y - d.oy) > 6) {
     pause();
     update();
