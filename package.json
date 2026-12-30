@@ -1,0 +1,13 @@
+{
+  "name": "loopshift",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node test.js",
+    "build": "tsc engine.ts --target es2022 --module es2022 --strict --skipLibCheck"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}
