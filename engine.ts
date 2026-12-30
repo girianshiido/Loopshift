@@ -14,6 +14,7 @@ export type Case = {
   cells?: (Value | null)[];
   final?: Value[];
   maxWrites?: number;
+  maxReads?: number;
   online?: boolean;
   calls?: "required" | "nested" | "recursive";
 };
@@ -23,6 +24,7 @@ export type Rules = {
   limit: number;
   conditions: string[];
   indexed?: boolean;
+  readOnlyRack?: boolean;
 };
 export const memory = ["STORE", "LOAD", "SWAP", "INC", "DEC", "ADD", "SUB"];
 const writes = ["STORE", "SWAP", "INC", "DEC"];
@@ -49,6 +51,8 @@ export function validate(code: Line[], level: Rules) {
       (!level.indexed || !memory.includes(c.op) || c.table === "N")
     )
       return fail("Choose an index register.");
+    if (c.indirect && level.readOnlyRack && writable(c.op))
+      return fail("The search rack is read-only.");
     if (c.table === "N" && writable(c.op)) return fail("N is read-only.");
     if (c.op === "IF" && !level.conditions.includes(c.cond || ""))
       return fail("Choose a condition.");
@@ -80,6 +84,9 @@ export function start(level: Rules, code: Line[] = [], test?: Case) {
     hand: null as Value | null,
     ram,
     writes: 0,
+    reads: 0,
+    inspected: 0,
+    readOnlyRack: !!level.readOnlyRack,
     hasStack: level.ops.includes("PUSH"),
     stack: [] as Value[],
     frames: [] as {
@@ -194,6 +201,14 @@ export function step(code: Line[], test: Case, prev: State): State {
         (["ADD", "SUB"].includes(op) && typeof h !== "number"))
     )
       return fail("Numbers only.");
+    if (c.indirect && s.readOnlyRack && writable(op))
+      return fail("The search rack is read-only.");
+    if (c.indirect && op !== "STORE") {
+      if (test.maxReads !== undefined && s.reads >= test.maxReads)
+        return fail("Rack read limit reached (" + test.maxReads + ").");
+      s.reads++;
+      s.inspected |= 1 << Number(t.slice(1));
+    }
     if (c.indirect && writable(op)) {
       if (test.maxWrites !== undefined && s.writes >= test.maxWrites)
         return fail("Array write limit reached (" + test.maxWrites + ").");
@@ -246,6 +261,10 @@ export function step(code: Line[], test: Case, prev: State): State {
     case "INC":
     case "DEC":
       s.hand = s.ram[t] = Number(a) + (op === "INC" ? 1 : -1);
+      break;
+    case "HALF":
+      if (typeof h !== "number") return fail("Numbers only.");
+      s.hand = Math.floor(h / 2);
       break;
     case "PUSH":
       if (s.stack.length >= 64) return fail("Stack full (64 samples).");

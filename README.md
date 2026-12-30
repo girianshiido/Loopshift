@@ -1,10 +1,18 @@
 # Loopshift
 
-[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v0.4.0
+[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v0.5.0
 
 A programming puzzle game starring Milo, the last scientist on shift. Build a program by dragging blocks into the editor. Tap a table or line to bind a reference. Run the program, step through it in either direction or use the lightning bolt to check all batches instantly.
 
-There are 66 missions. Complete Orientation to open Arithmetic, Logic, Data handling, Sorting, Indexed memory and Stacks. Missions 09 and 12 open Sequences and Number theory. Complete Indexed memory (43–48) to open Array sorting (49–54). Finish Return to sender (56) to open Procedures (61–66). Drafts and progress stay in the current browser. [Guest play](https://girianshiido.github.io/Loopshift/?guest) starts a separate unsaved session.
+There are 72 missions. Complete Orientation to open Arithmetic, Logic, Data handling, Sorting, Indexed memory and Stacks. Missions 09 and 12 open Sequences and Number theory. Complete Indexed memory (43–48) to open Array sorting (49–54). Full scan (45) opens Search (67–72). Finish Return to sender (56) to open Procedures (61–66). Drafts and progress stay in the current browser. [Guest play](https://girianshiido.github.io/Loopshift/?guest) starts a separate unsaved session.
+
+[Practice mode](https://girianshiido.github.io/Loopshift/?practice) opens all missions in an isolated session. Append a mission number, e.g. [practice 67](https://girianshiido.github.io/Loopshift/?practice=67), to start there directly. The ordinary campaign keeps its 0.4 development prerequisites. Practice neither reads nor writes campaign saves.
+
+## Search
+
+Search uses a read-only rack and up to four writable registers A–D. Each indirect LOAD, ADD or SUB costs one rack read, even if the same index is used twice. The counter shows reads used out of the allowed total. Visited indices turn gold. HALF divides the held number by two and rounds down. It first appears in Midpoint (69).
+
+The six challenges cover first occurrence, detecting a descent in one pass, computing a midpoint, finding a sign boundary, looking up a key and locating a peak in a unimodal array. A sorted search has at most ⌈log₂(N + 1)⌉ reads. Summit allows 2⌈log₂ N⌉ for adjacent comparisons. The game checks behavior and cost, so any correct strategy within the limit can win.
 
 ## Indexed memory
 

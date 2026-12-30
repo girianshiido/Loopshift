@@ -1,6 +1,6 @@
-import { targets } from "./targets.js?v=0.4.0";
-import { grid, erase, put, size } from "./slots.js?v=0.4.0";
-import { levels, wings, readTree } from "./levels.js?v=0.4.0";
+import { targets } from "./targets.js?v=0.5.0";
+import { grid, erase, put, size } from "./slots.js?v=0.5.0";
+import { levels, wings, readTree } from "./levels.js?v=0.5.0";
 import {
   start,
   step,
@@ -9,20 +9,22 @@ import {
   branches,
   memory,
   writable,
-} from "./engine.js?v=0.4.0";
-import { icon, help } from "./icons.js?v=0.4.0";
-import { display, travel } from "./scene.js?v=0.4.0";
+} from "./engine.js?v=0.5.0";
+import { icon, help } from "./icons.js?v=0.5.0";
+import { display, travel } from "./scene.js?v=0.5.0";
 const $ = (id) => document.getElementById(id);
 const dialog = document.querySelector("dialog"),
   article = document.querySelector("article");
 const pad = (n) => String(n).padStart(2, "0");
 const key = "loopshift-v1";
-const guest = new URLSearchParams(location.search).has("guest");
+const params = new URLSearchParams(location.search);
+const practice = params.has("practice");
+const guest = practice || params.has("guest");
 let data = { at: 0, programs: {}, solved: {}, speed: 1 };
 try {
   if (!guest) Object.assign(data, JSON.parse(localStorage.getItem(key)));
 } catch {}
-const unlocked = (l) => l.requires.every((n) => data.solved[n]);
+const unlocked = (l) => practice || l.requires.every((n) => data.solved[n]);
 const breaks = new Set();
 let l,
   code,
@@ -61,7 +63,7 @@ function openLevel(i) {
   future = [];
   hover = -1;
   $("where").textContent =
-    (guest ? "Guest · " : "") +
+    (practice ? "Practice · " : guest ? "Guest · " : "") +
     wings[l.wing] +
     "  /  " +
     pad(i + 1) +
@@ -87,7 +89,7 @@ function block(c, palette = false) {
               ? 1
               : branches.includes(op)
                 ? 2
-                : ["ADD", "SUB", "INC", "DEC"].includes(op)
+                : ["ADD", "SUB", "INC", "DEC", "HALF"].includes(op)
                   ? 4
                   : 3
         ];
@@ -150,6 +152,13 @@ function registers(active) {
   $("lab").classList.toggle("stackLab", s.hasStack || procedures);
   $("input").parentElement.hidden = !test.input.length;
   $("outLabel").textContent = test.final ? "GOAL" : "OUT";
+  const meter = $("reads");
+  meter.hidden = test.maxReads === undefined;
+  if (!meter.hidden) {
+    meter.textContent = "Reads " + s.reads + "/" + test.maxReads;
+    meter.classList.toggle("spent", s.reads === test.maxReads);
+  }
+  box.classList.toggle("wide", "D" in l.ram);
   if (!l.indexed) {
     box.classList.remove("selecting");
     if (box.hidden) return;
@@ -187,7 +196,7 @@ function registers(active) {
       const enabled = choosing && !(n && writable(op));
       return `<div class="reg ${direct === k ? "used" : ""}">
       <button data-reg="${k}" aria-label="Register ${k}" ${enabled ? "" : "disabled"}><b>${k}</b> ${value ?? "–"}</button>
-      ${n ? "" : `<button data-reg="${k}" data-indirect aria-label="Cell at ${k}" ${choosing ? "" : "disabled"} class="${pointer === k ? "access" : ""}">[${k}] <span>${indirect ?? "·"}</span></button>`}</div>`;
+      ${n ? "" : `<button data-reg="${k}" data-indirect aria-label="Cell at ${k}" ${choosing && !(l.readOnlyRack && writable(op)) ? "" : "disabled"} class="${pointer === k ? "access" : ""}">[${k}] <span>${indirect ?? "·"}</span></button>`}</div>`;
     })
     .join("");
   const writes =
@@ -196,8 +205,14 @@ function registers(active) {
       : `<small title="Array writes">✎ ${s.writes}/${test.maxWrites}</small>`;
   box.innerHTML = groups + writes;
   box.classList.toggle("selecting", choosing);
-  for (const cell of $("benches").querySelectorAll(".cell"))
+  for (const cell of $("benches").querySelectorAll(".cell")) {
+    const index = Number(cell.dataset.table.slice(1));
     cell.classList.toggle("lit", cell.dataset.table === "@" + live);
+    cell.classList.toggle(
+      "inspected",
+      !!(l.readOnlyRack && s.inspected & (1 << index)),
+    );
+  }
 }
 $("registers").onclick = (e) => {
   const b = e.target.closest("[data-reg]");
@@ -279,9 +294,11 @@ function update() {
     content =
       pending.kind === "target"
         ? "Select a destination line."
-        : l.indexed
-          ? "A = register  ·  [A] = cell at index A"
-          : "Tap a table in the lab.";
+        : l.readOnlyRack && writable(code[pending.i].op)
+          ? "Choose a register. The rack is read-only."
+          : l.indexed
+            ? "A = register  ·  [A] = cell at index A"
+            : "Tap a table in the lab.";
   if (s.error)
     content =
       '<span class="warn">Line ' +
@@ -571,37 +588,37 @@ function popup(html, atlas = false) {
   dialog.scrollTop = 0;
 }
 function map() {
+  const count = levels.filter((x) => data.solved[x.i]).length;
+  const tracks = wings
+    .map((name, k) => {
+      const group = levels.filter((x) => x.wing === k);
+      const first = group[0];
+      const locked = !unlocked(first);
+      const here = l.wing === k;
+      const complete = group.filter((x) => data.solved[x.i]).length;
+      const dots = group
+        .map((x) => {
+          const done = !!data.solved[x.i];
+          const active = unlocked(x);
+          return `<button data-level="${x.i}" aria-label="${pad(x.i + 1)} ${x.name}" title="${x.name}" class="${done ? "cleared" : active ? "ready" : ""} ${l === x ? "here" : ""}" ${active ? "" : "disabled"}>
+      <span class="address">${pad(x.i + 1)}${done ? '<strong class="stars">' + stars(x.i) + "</strong>" : ""}</span>
+      <span class="missionName">${x.name}</span></button>`;
+        })
+        .join("");
+      return `<section class="wing ${locked ? "locked" : ""} ${here ? "current" : ""}"><div class="wingName"><span>${name}</span>
+    <small>${locked ? pad(first.i + 1) + " – " + pad(first.i + 6) : complete + " / 6"}</small></div>
+    ${locked ? '<div class="gate">' + icon("lock") + " After " + first.requires.map((i) => pad(i + 1) + " · " + levels[i].name).join(" + ") + "</div>" : '<div class="track">' + dots + "</div>"}</section>`;
+    })
+    .join("");
   popup(
-    "<small>Loopshift  ·  v0.4.0</small><h2>Mission map · " +
-      Object.keys(data.solved).length +
-      " / " +
-      levels.length +
-      "</h2>" +
-      wings
-        .map(
-          (w, k) =>
-            "<small>" +
-            w +
-            (!k || unlocked(levels[k * 6])
-              ? ""
-              : " · unlock after " + pad(levels[k * 6].requires[0] + 1)) +
-            '</small><div class="track">' +
-            levels
-              .filter((x) => x.wing === k)
-              .map(
-                (x) =>
-                  `<button data-level="${x.i}" title="${x.name}" class="${data.solved[x.i] ? "cleared" : ""} ${l === x ? "here" : ""}" ${unlocked(x) ? "" : "disabled"}>${pad(x.i + 1)}${data.solved[x.i] ? '<strong class="stars">' + stars(x.i) + "</strong>" : ""}<span>${x.name}</span></button>`,
-              )
-              .join("") +
-            "</div>",
-        )
-        .join("") +
-      "<small>Tap the block count to see optimization goals.</small>",
+    `<div class="mapTitle"><small>Loopshift · v0.5.0${practice ? " · Practice" : guest ? " · Guest" : ""}</small>
+  <h2>Mission map <span>${count} / ${levels.length}</span></h2>
+  <progress value="${count}" max="${levels.length}" aria-label="Completed missions"></progress></div><div class="paths">${tracks}</div>`,
     true,
   );
-  article.querySelector(".here")?.scrollIntoView({ block: "nearest" });
+  article.querySelector(".current")?.scrollIntoView({ block: "nearest" });
   article
-    .querySelectorAll("button")
+    .querySelectorAll("[data-level]")
     .forEach((b) => (b.onclick = () => openLevel(+b.dataset.level)));
 }
 for (const id of [
@@ -656,9 +673,14 @@ $("hint").onclick = () =>
   );
 $("guide").onclick = () =>
   popup(
-    (l.indexed
-      ? "<small>Field guide</small><h2>Indexed memory</h2><p>The numbered cells form a rack. N is the length. Indices run from 0 to N − 1.</p><p><b>LOAD A</b> reads the register. If A holds 2, <b>LOAD [A]</b> reads cell 2 and <b>STORE [A]</b> writes to cell 2. Brackets work with every memory block.</p><p>GOAL shows the required final rack. Green cells already match. OUT means send the results instead.</p>"
-      : "<small>Loopshift · Field guide</small><h2>Milo’s first shift</h2><p>The lab robots are on strike. Program Milo to handle each batch.</p><p>Drag to any row, or tap a blank row and then a block. Jumps can target empty rows. Execution skips gaps for free. Choose a table or a line when prompted. Tap a parameter to change it. On touchscreens, swipe to scroll or hold briefly before moving a line. Drag a line out to delete it.</p><p>IN shows the queue. Dashed OUT slots show the target. Solve every batch with the same code.</p>") +
+    (l.readOnlyRack
+      ? "<small>Field guide</small><h2>Search</h2><p>The rack is read-only. Indices run from 0 to N − 1. N is the length.</p><p><b>LOAD A</b> reads a register for free. <b>LOAD [A]</b> reads the cell at index A. Each bracketed operand costs one read, even on a repeat visit. Gold indices show visited cells.</p>" +
+        (l.ops.includes("HALF")
+          ? "<p><b>HALF</b> rounds down. For a midpoint, add the two bounds and halve their sum.</p>"
+          : "")
+      : l.indexed
+        ? "<small>Field guide</small><h2>Indexed memory</h2><p>The numbered cells form a rack. N is the length. Indices run from 0 to N − 1.</p><p><b>LOAD A</b> reads the register. If A holds 2, <b>LOAD [A]</b> reads cell 2 and <b>STORE [A]</b> writes to cell 2. Brackets work with every memory block.</p><p>GOAL shows the required final rack. Green cells already match. OUT means send the results instead.</p>"
+        : "<small>Loopshift · Field guide</small><h2>Milo’s first shift</h2><p>The lab robots are on strike. Program Milo to handle each batch.</p><p>Drag to any row, or tap a blank row and then a block. Jumps can target empty rows. Execution skips gaps for free. Choose a table or a line when prompted. Tap a parameter to change it. On touchscreens, swipe to scroll or hold briefly before moving a line. Drag a line out to delete it.</p><p>IN shows the queue. Dashed OUT slots show the target. Solve every batch with the same code.</p>") +
       (s.hasStack
         ? "<p><b>Stack</b> · The rightmost sample comes off first. Leave the stack empty when you finish. " +
           (l.conditions.includes("EMPTY")
@@ -698,7 +720,9 @@ document.addEventListener("visibilitychange", () => {
     update();
   }
 });
-openLevel(data.at);
+const entry = Number(params.get("practice")) - 1;
+openLevel(practice && levels[entry] ? entry : data.at);
+if (practice && !levels[entry]) map();
 
 function rowAt(e) {
   const r = e.target.closest(".row");

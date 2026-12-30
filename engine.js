@@ -21,6 +21,8 @@ export function validate(code, level) {
         if (c.indirect &&
             (!level.indexed || !memory.includes(c.op) || c.table === "N"))
             return fail("Choose an index register.");
+        if (c.indirect && level.readOnlyRack && writable(c.op))
+            return fail("The search rack is read-only.");
         if (c.table === "N" && writable(c.op))
             return fail("N is read-only.");
         if (c.op === "IF" && !level.conditions.includes(c.cond || ""))
@@ -55,6 +57,9 @@ export function start(level, code = [], test) {
         hand: null,
         ram,
         writes: 0,
+        reads: 0,
+        inspected: 0,
+        readOnlyRack: !!level.readOnlyRack,
         hasStack: level.ops.includes("PUSH"),
         stack: [],
         frames: [],
@@ -165,6 +170,14 @@ export function step(code, test, prev) {
             (typeof a !== "number" ||
                 (["ADD", "SUB"].includes(op) && typeof h !== "number")))
             return fail("Numbers only.");
+        if (c.indirect && s.readOnlyRack && writable(op))
+            return fail("The search rack is read-only.");
+        if (c.indirect && op !== "STORE") {
+            if (test.maxReads !== undefined && s.reads >= test.maxReads)
+                return fail("Rack read limit reached (" + test.maxReads + ").");
+            s.reads++;
+            s.inspected |= 1 << Number(t.slice(1));
+        }
         if (c.indirect && writable(op)) {
             if (test.maxWrites !== undefined && s.writes >= test.maxWrites)
                 return fail("Array write limit reached (" + test.maxWrites + ").");
@@ -215,6 +228,11 @@ export function step(code, test, prev) {
         case "INC":
         case "DEC":
             s.hand = s.ram[t] = Number(a) + (op === "INC" ? 1 : -1);
+            break;
+        case "HALF":
+            if (typeof h !== "number")
+                return fail("Numbers only.");
+            s.hand = Math.floor(h / 2);
             break;
         case "PUSH":
             if (s.stack.length >= 64)

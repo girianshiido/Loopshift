@@ -6,6 +6,11 @@ export const wings = [
   "Sorting",
   "Sequences",
   "Number theory",
+  "Indexed memory",
+  "Array sorting",
+  "Stacks",
+  "Procedures",
+  "Search",
 ];
 export const levels = [];
 const io = "TAKE SEND",
@@ -65,11 +70,6 @@ function level(
     tests,
     hint,
     conditions,
-    requires: !i
-      ? []
-      : i % 6
-        ? [i - 1]
-        : [wing === 5 ? 8 : wing === 6 ? 11 : 5],
   });
 }
 const pass = (x) => [x];
@@ -637,7 +637,7 @@ level(
 
 // Indexed programs operate on a rack, distinct from the scalar registers.
 // Each case supplies its own initial rack and optionally a required final rack.
-wings.push("Indexed memory", "Array sorting");
+
 const asc = (a) => [...a].sort((a, b) => a - b);
 function rack(name, goal, limit, ops, registers, example, make, hint) {
   const i = levels.length;
@@ -670,7 +670,6 @@ function rack(name, goal, limit, ops, registers, example, make, hint) {
     tests,
     hint,
     conditions: ["NEG", "ZERO", "POS"],
-    requires: [i === 42 ? 5 : i - 1],
   });
 }
 const traverse = "LOAD STORE INC DEC ADD SUB IF JUMP",
@@ -836,7 +835,7 @@ rack(
 
 // Both branches share a last-in, first-out stack. Procedures have a separate
 // return stack. Test generators describe results independently of the VM.
-wings.push("Stacks", "Procedures");
+
 function challenge(
   name,
   goal,
@@ -871,7 +870,6 @@ function challenge(
     conditions,
     hint,
     tests,
-    requires: [i === 54 ? 5 : i === 60 ? 55 : i - 1],
   });
 }
 function streams(sample, pool, group = 1, end = []) {
@@ -1138,3 +1136,181 @@ challenge(
 );
 
 for (const l of levels.slice(-2)) l.tree = true;
+
+// Search missions have an immutable rack. A probe is one indirect read,
+// even if the same index was already visited. Registers are free to use.
+function search(name, goal, limit, ops, registers, hint, example, generate) {
+  const tests = [],
+    seen = new Set();
+  function add(cells, input, answer, maxReads) {
+    const key = JSON.stringify([cells, input]);
+    if (seen.has(key)) return;
+    seen.add(key);
+    tests.push({ cells, input, expected: [answer], maxReads });
+  }
+  add(...example);
+  let seed = 3187 + levels.length;
+  const random = () => ((seed = (seed * 16807) % 2147483647) % 21) - 10;
+  for (let n = 1; n <= 8; n++) {
+    const order = range(n).map((k) => k - 4);
+    for (const cells of [
+      order,
+      [...order].reverse(),
+      Array(n).fill(0),
+      ...range(5).map(() => range(n).map(random)),
+    ])
+      generate(cells, add);
+  }
+  const i = levels.length;
+  levels.push({
+    i,
+    wing: Math.floor(i / 6),
+    name,
+    goal,
+    limit,
+    ops: ops.split(" "),
+    indexed: true,
+    readOnlyRack: true,
+    tests,
+    hint,
+    conditions: ["NEG", "ZERO", "POS"],
+    ram: { ...Object.fromEntries([...registers].map((k) => [k, 0])), N: null },
+  });
+}
+const probeOps = "LOAD STORE SUB IF JUMP INC SEND";
+const indexOrEnd = (a, predicate) => {
+  const found = a.findIndex(predicate);
+  return found < 0 ? a.length : found;
+};
+const binaryBudget = (n) => Math.ceil(Math.log2(n + 1));
+search(
+  "First match",
+  "Send the first index matching IN, or N if absent.",
+  12,
+  "TAKE " + probeOps,
+  "AB",
+  "Keep the target in B. Compare each [A] with B. Stop at a match or when A reaches N.",
+  [[6, 3, -2, 3, 7], [3], 1, 5],
+  (cells, add) => {
+    for (const x of new Set([...cells, 0, -12, 12]))
+      add(
+        cells,
+        [x],
+        indexOrEnd(cells, (v) => v === x),
+        cells.length,
+      );
+  },
+);
+search(
+  "Fault line",
+  "Send the first i with rack[i] < rack[i − 1], or N.",
+  16,
+  probeOps + " ADD",
+  "AB",
+  "Remember the previous value on B. You have one read per cell. ADD B restores a value after SUB B.",
+  [[-2, 1, 1, 5, 3, 9], [], 4, 6],
+  (cells, add) =>
+    add(
+      cells,
+      [],
+      indexOrEnd(cells, (x, i) => i > 0 && x < cells[i - 1]),
+      cells.length,
+    ),
+);
+search(
+  "Midpoint",
+  "For indices i and j, send the value at ⌊(i + j) / 2⌋.",
+  9,
+  "TAKE STORE ADD HALF LOAD SEND",
+  "A",
+  "HALF rounds down. Add the indices, halve the sum and store this index before the only rack read.",
+  [[4, 7, 9, -2, 1, 5], [1, 4], 9, 1],
+  (cells, add) => {
+    for (let i = 0; i < cells.length; i++)
+      for (let j = i; j < cells.length; j++)
+        add(cells, [i, j], cells[Math.floor((i + j) / 2)], 1);
+  },
+);
+const binaryOps = probeOps + " ADD HALF";
+search(
+  "Zero crossing",
+  "Sorted rack. Send the first index with value ≥ 0, or N.",
+  21,
+  binaryOps,
+  "ABC",
+  "Keep the answer between A = 0 and B = N. Test the midpoint C. A negative value moves A to C + 1. Otherwise move B to C. Stop when A equals B.",
+  [[-8, -4, -1, 0, 0, 2, 7], [], 3, 3],
+  (data, add) => {
+    const cells = asc(data);
+    for (let k = 0; k <= cells.length; k++) {
+      const a = cells.map((v, i) => (i < k ? v - 12 : v + 12));
+      add(a, [], k, binaryBudget(a.length));
+    }
+    add(
+      cells,
+      [],
+      indexOrEnd(cells, (v) => v >= 0),
+      binaryBudget(cells.length),
+    );
+  },
+);
+search(
+  "Binary search",
+  "Increasing rack. Send the index of IN, or N if absent.",
+  27,
+  "TAKE " + binaryOps,
+  "ABCD",
+  "Use D for the target. Search [A, B) with B initially N. Compare [C] with D once per round. Return C on equality. If the interval empties, send N.",
+  [[-9, -3, 0, 2, 5, 8, 11], [8], 5, 3],
+  (data, add) => {
+    const cells = asc(data).map((v, i) => v + 2 * i);
+    for (const x of [cells[0] - 1, ...cells.flatMap((v) => [v, v + 1])])
+      add(
+        cells,
+        [x],
+        indexOrEnd(cells, (v) => v === x),
+        binaryBudget(cells.length),
+      );
+  },
+);
+search(
+  "Summit",
+  "Find the peak index. Values rise then fall. Either slope may be empty.",
+  28,
+  binaryOps + " DEC",
+  "ABCD",
+  "Start with A = 0 and B = N − 1. Compare the midpoint C with its right neighbor. If rising, keep the right side from C + 1. Otherwise keep the left side through C.",
+  [[1, 5, 8, 12, 10, 9, 3, 0], [], 3, 6],
+  (data, add) => {
+    const n = data.length;
+    for (let peak = 0; peak < n; peak++) {
+      const cells = [...data];
+      for (const sign of [-1, 1]) {
+        cells[peak] = data[peak] + sign * 5;
+        for (let i = peak - 1; i >= 0; i--)
+          cells[i] = cells[i + 1] - 1 - (Math.abs(data[i]) % 4);
+        for (let i = peak + 1; i < n; i++)
+          cells[i] = cells[i - 1] - 1 - (Math.abs(data[i]) % 4);
+        add([...cells], [], peak, 2 * Math.ceil(Math.log2(n)));
+      }
+    }
+  },
+);
+
+// Display numbers, not save IDs. Retain the short development routes.
+const after = {
+  Orientation: [],
+  Arithmetic: [6],
+  Logic: [6],
+  "Data handling": [6],
+  Sorting: [6],
+  Sequences: [9],
+  "Number theory": [12],
+  "Indexed memory": [6],
+  "Array sorting": [48],
+  Stacks: [6],
+  Procedures: [56],
+  Search: [45],
+};
+for (const l of levels)
+  l.requires = l.i % 6 ? [l.i - 1] : after[wings[l.wing]].map((n) => n - 1);

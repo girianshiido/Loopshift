@@ -1,4 +1,5 @@
 const icons = {
+  lock: "M5 10h14v11H5z M8 10V7a4 4 0 018 0v3 M12 14v3",
   PUSH: "M3 13h18v8H3z M12 2v8m-4-4 4 4 4-4 M7 17h10",
   POP: "M3 13h18v8H3z M12 10V2m-4 4 4-4 4 4 M7 17h10",
   CALL: "M4 3v7q0 4 4 4h12m-5-5 5 5-5 5M4 18v3",
@@ -23,6 +24,7 @@ const icons = {
   JUMP: "M18 20V9Q18 6 15 6H4l5 5M4 6l5-5",
   REPEAT: "M4 10V6h16l-4-4m4 12v4H4l4 4",
   IF: "M5 21V4M2 7l3-3 3 3M5 16q0-5 7-5t7-7m-3 3 3-3 3 3",
+  HALF: "M6 20L18 4 M4 4h3v7 M15 14q4-3 5 0t-5 6h6",
   ADD: "M4 12h16M12 4v16",
   SUB: "M4 12h16",
   INC: "M12 20V4M5 11l7-7 7 7",
@@ -42,6 +44,7 @@ export const help = {
   STORE: "Copy the held value to a table. Milo keeps the original.",
   LOAD: "Pick up a copy from a table.",
   SWAP: "Exchange a table and the held sample.",
+  HALF: "Divide the held number by two, rounding down.",
   ADD: "Add the table to the held number.",
   SUB: "Subtract the table from the held number.",
   INC: "Increase a table by one and pick up the new value.",

@@ -565,47 +565,6 @@ article .primary {
 article b {
   color: var(--mint);
 }
-dialog.atlas {
-  width: min(95vw, 900px);
-}
-.track {
-  display: flex;
-  gap: 0.55rem;
-  position: relative;
-  justify-content: center;
-  margin: 0.55em auto 1.4em;
-}
-.track:before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  height: 3px;
-  background: #386078;
-  width: 95%;
-  z-index: -1;
-}
-.track button {
-  background: #28506a;
-  flex: 1;
-  font-weight: bold;
-  flex-direction: column;
-  gap: 0.35em;
-  min-width: 0;
-  padding: 0.6em 0.2em;
-  font-size: 0.94rem;
-}
-.track button span {
-  font-size: 0.81em;
-  font-weight: 500;
-  line-height: 1.2;
-}
-.track button.cleared {
-  background: #246355;
-  color: #94ffdb;
-}
-.track button.here {
-  outline: 2px solid #facc8e;
-}
 @media (max-width: 1050px) {
   main {
     grid-template-columns: 51fr 49fr;
@@ -700,9 +659,6 @@ dialog.atlas {
   #status {
     padding: 0.4em 0.65em;
     min-height: 2.2em;
-  }
-  .track button span {
-    display: none;
   }
 }
 @media (max-height: 520px) and (orientation: landscape) {
@@ -857,31 +813,6 @@ article th {
 .restore {
   background: #245568;
   margin-right: 0.6em;
-}
-.track button:disabled {
-  opacity: 1;
-  color: #839caf;
-  background: #193549;
-}
-.track button {
-  position: relative;
-}
-.track button strong {
-  font-size: 0.75em;
-}
-.track {
-  margin-bottom: 1rem;
-}
-@media (max-width: 480px) {
-  .track button strong {
-    font-size: 0.65em;
-  }
-  .track {
-    gap: 0.35rem;
-  }
-  dialog.atlas {
-    padding: 1.2rem 0.8rem;
-  }
 }
 /* Indexed laboratory. The upper tier carries scratch registers, the lower
    tier shows the value at each address. Both are direct operand choices. */
@@ -1188,4 +1119,273 @@ article svg.treeHint {
     bold 16px ui-monospace,
     Menlo,
     monospace;
+}
+
+/* Search */
+#reads {
+  color: #aad7ef;
+  background: #204059;
+  padding: 0.38em 0.6em;
+  letter-spacing: 0.04em;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+#reads.spent {
+  color: #ffd096;
+  background: #493c32;
+}
+#world .inspected .index {
+  fill: #ffcf77;
+}
+#world .inspected .surface {
+  fill: #ffce81;
+}
+@media (max-width: 1050px) {
+  #registers.wide .reg button[data-indirect] span {
+    display: none;
+  }
+  #registers.wide .reg:last-child {
+    flex: 0.55;
+  }
+  #registers.wide .reg {
+    font-size: clamp(10px, 2.95vw, 12px);
+  }
+}
+@media (max-width: 480px), (max-height: 520px) {
+  #reads {
+    font-size: 0.68rem;
+    letter-spacing: 0;
+    padding: 0.3em;
+  }
+}
+
+/* Keep navigation visible while the mission tracks scroll. */
+dialog.atlas {
+  width: min(96vw, 1010px);
+  padding: 0;
+  overflow: hidden;
+}
+.atlas article {
+  display: flex;
+  flex-direction: column;
+  max-height: min(91dvh, 930px);
+}
+.atlas #close {
+  background: #244357;
+  z-index: 1;
+  right: 0.7em;
+  top: 0.7em;
+}
+.mapTitle {
+  padding: 1.15rem 1.4rem 0.8rem;
+}
+.mapTitle small {
+  color: var(--mint);
+}
+.mapTitle h2 {
+  margin: 0.2em 0 0.45em;
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+}
+.mapTitle h2 span {
+  font-size: 0.58em;
+  letter-spacing: 0.04em;
+  color: #bbd7e5;
+  font-weight: 600;
+}
+.mapTitle progress {
+  display: block;
+  width: 100%;
+  height: 4px;
+  appearance: none;
+  border: none;
+  background: #26455b;
+  accent-color: var(--mint);
+  border-radius: 5px;
+  overflow: hidden;
+}
+.mapTitle progress::-webkit-progress-bar {
+  background: #26455b;
+}
+.mapTitle progress::-webkit-progress-value {
+  background: var(--mint);
+}
+.paths {
+  overflow: auto;
+  padding: 0 1.25rem 1rem;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scroll-padding: 0.55em;
+}
+.wing {
+  display: grid;
+  grid-template-columns: minmax(112px, 16%) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.65em;
+  padding: 0.55em 0.25em;
+}
+.wing + .wing {
+  border-top: 1px solid #2a475a;
+}
+.wingName {
+  font-size: 0.97em;
+  font-weight: 650;
+  display: flex;
+  flex-direction: column;
+  gap: 0.22em;
+}
+.wingName small {
+  font-size: 0.75em;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.05em;
+}
+.current .wingName {
+  color: var(--gold);
+}
+.locked {
+  color: #9cb7ca;
+  font-size: 0.94em;
+}
+.gate {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  font-size: 0.94em;
+}
+.gate svg {
+  width: 1.15em;
+  height: 1.15em;
+}
+.track {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.42rem;
+  position: relative;
+  background: linear-gradient(#325569, #325569) center/92% 2px no-repeat;
+}
+.track button {
+  min-width: 0;
+  padding: 0.38em 0.16em;
+  gap: 0.16em;
+  min-height: 3.85rem;
+  border: 1px solid #37576c;
+  background: #244356;
+  flex-direction: column;
+  font-weight: 750;
+  font-size: 0.95rem;
+  border-radius: 9px;
+  line-height: 1.2;
+}
+.track .address {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  font-variant-numeric: tabular-nums;
+}
+.track .missionName {
+  font-size: 0.8em;
+  font-weight: 500;
+  text-wrap: balance;
+}
+.track button:disabled {
+  color: #8aa7b8;
+  border-color: #264459;
+  background: #18364a;
+  opacity: 1;
+}
+.track button.cleared {
+  color: #a7f5de;
+  background: #1f514e;
+  border-color: #34766c;
+}
+.track .stars {
+  font-size: 0.77em;
+}
+.track button.ready {
+  color: #deecff;
+  background: #224e72;
+  border-color: #568ebc;
+}
+.track button.here {
+  color: #ffe8bc;
+  border-color: #ffc780;
+  background: #514037;
+  box-shadow: 0 0 0 1px #ffc780;
+}
+.track button:enabled:hover {
+  filter: brightness(1.25);
+}
+@media (max-width: 800px) {
+  .paths {
+    padding: 0 0.8rem 0.8rem;
+  }
+  .mapTitle {
+    padding: 0.8rem 1rem;
+  }
+  .track .missionName {
+    display: none;
+  }
+  .track button {
+    min-height: 3rem;
+    padding: 0.1em;
+  }
+  .track .address {
+    flex-direction: column;
+    gap: 0;
+  }
+  .wing {
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+    padding: 0.38em 0.1em;
+  }
+}
+@media (max-width: 510px) {
+  .wing {
+    grid-template-columns: 1fr;
+    gap: 0.35em;
+    padding: 0.6em 0;
+  }
+  .wingName {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.6em;
+  }
+  .locked {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.87rem;
+    gap: 0.4em;
+  }
+  .gate {
+    font-size: 0.9em;
+    text-align: right;
+    justify-content: flex-end;
+    gap: 0.3em;
+  }
+  .gate svg {
+    flex: none;
+  }
+  .locked .wingName {
+    flex-direction: column;
+    align-items: start;
+    gap: 0;
+    min-width: 8em;
+  }
+  .track {
+    gap: 0.32rem;
+  }
+  .track button {
+    min-height: 3.05rem;
+  }
+  .track .stars {
+    font-size: 0.67em;
+  }
+}
+@media (max-height: 520px) {
+  .mapTitle {
+    padding: 0.55rem 1rem;
+  }
+  .mapTitle h2 {
+    font-size: 1.3em;
+  }
 }

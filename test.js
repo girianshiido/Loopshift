@@ -72,8 +72,15 @@ const solutions = [
   "C3 T T Z12 SA U LA O C3 V O Q",
   "C4 O T T F7 Q C4 U C4 SA V -A Q",
   "C4 O T T Z17 C4 U C4 SA V SB -A P16 IA Q IB Q",
+  "T SB La -B Z9 IA -N N3 LA O",
+  "La SB IA -N Z12 La -B N12 +B SB J3 LA O",
+  "T SA T +A H SA La O",
+  "LN SB LA -B Z18 LA +B H SC Lc N15 LC SB J3 IC SA J3 LA O",
+  "T SD LN SB LA -B Z22 LA +B H SC Lc -D Z24 N19 LC SB J5 IC SA J5 LN J25 LC O",
+  "LN SB DB LA -B Z23 LA +B H SC Lc SD IC Lc -D P20 DC SB J4 LC SA J4 LA O",
 ];
 const names = {
+  H: "HALF",
   U: "PUSH",
   V: "POP",
   C: "CALL",
@@ -100,7 +107,7 @@ function parse(str) {
     op: names[k],
     id: i + 1,
     table: a?.toUpperCase(),
-    indirect: /^[abc]$/.test(a),
+    indirect: /^[abcd]$/.test(a),
     cond: { P: "POS", Z: "ZERO", F: "LETTER", N: "NEG", E: "EMPTY" }[k],
     n: Number(a),
     target: Number(k === "R" ? rest.join("") : a + rest.join("")),
@@ -335,9 +342,9 @@ const onCall = step(holes, empty, start(sandbox, holes));
 assert.equal(onCall.pc, 6);
 assert.equal(onCall.frames[0].resume, 2);
 assert.ok(run(holes, sandbox, { input: [], expected: [1] }).done);
-const last = levels.at(-1),
+const last = levels[65],
   expression = last.tests[0],
-  procedure = parse(solutions.at(-1));
+  procedure = parse(solutions[65]);
 const snapshots = [start(last, procedure, expression)];
 while (!snapshots.at(-1).done && !snapshots.at(-1).error)
   snapshots.push(step(procedure, expression, snapshots.at(-1)));
@@ -357,4 +364,85 @@ assert.deepEqual(levels[60].requires, [55]);
 assert.equal(levels[58].tests.length, 511);
 console.log(
   "Stack bounds, return addresses, nested loops, recursion, rewind and progression passed.",
+);
+
+// All 66 previous routes must stay unchanged during development.
+const entries = [null, 6, 6, 6, 6, 9, 12, 6, 48, 6, 56, 45];
+for (const l of levels) {
+  const prior = l.i % 6 === 0 ? entries[l.wing] : l.i;
+  assert.deepEqual(l.requires, prior === null ? [] : [prior - 1]);
+}
+const lookup = levels[66];
+const single = { input: [], cells: [2], expected: [], maxReads: 1 };
+for (const op of ["Sa", "Ia", "Da"]) {
+  assert.match(validate(parse(op), lookup).message, /read-only|Unavailable/);
+}
+const half = levels[68];
+for (const value of [-7, -2, 0, 1, 7, 10]) {
+  const result = run(parse("T H O"), half, {
+    ...single,
+    input: [value],
+    expected: [Math.floor(value / 2)],
+  });
+  assert.ok(result.done);
+  assert.equal(result.reads, 0);
+}
+assert.match(
+  run(parse("T H"), half, { ...single, input: ["X"] }).error,
+  /Numbers only/,
+);
+assert.match(run(parse("H"), half, single).error, /empty/);
+assert.ok(validate(parse("H"), levels[0]));
+const twice = parse("La -a");
+const clean = start(lookup, twice, single);
+const seen = step(twice, single, clean);
+const rejected = step(twice, single, seen);
+assert.equal(clean.inspected, 0);
+assert.equal(seen.inspected, 1);
+assert.equal(seen.reads, 1);
+assert.match(rejected.error, /read limit/);
+assert.equal(rejected.last, 1);
+assert.equal(rejected.reads, 1);
+assert.ok(!seen.error);
+assert.equal(run(twice, lookup, { ...single, maxReads: 2 }).reads, 2);
+assert.equal(
+  run(parse("La +a"), levels[69], { ...single, maxReads: 2 }).reads,
+  2,
+);
+assert.equal(run(parse("LA SA"), lookup, { ...single, maxReads: 0 }).reads, 0);
+let searches = 0;
+for (const l of levels.slice(66)) {
+  const code = parse(solutions[l.i]);
+  for (const t of l.tests) {
+    const r = run(code, l, t);
+    assert.deepEqual(
+      t.cells.map((_, i) => r.ram["@" + i]),
+      t.cells,
+    );
+    assert.ok(r.reads <= t.maxReads);
+    assert.equal(r.writes, 0);
+  }
+}
+// Independently enumerate every subset of an eight-key domain and
+// every query from the surrounding integer interval, hits and gaps.
+const binary = parse(solutions[70]);
+for (let mask = 1; mask < 256; mask++) {
+  const cells = Array.from({ length: 8 }, (_, k) => k)
+    .filter((k) => mask & (1 << k))
+    .map((k) => 2 * k - 6);
+  for (let key = -7; key <= 9; key++) {
+    const idx = cells.indexOf(key);
+    const t = {
+      input: [key],
+      cells,
+      expected: [idx < 0 ? cells.length : idx],
+      maxReads: Math.floor(Math.log2(cells.length)) + 1,
+    };
+    assert.ok(run(binary, levels[70], t).done);
+    searches++;
+  }
+}
+console.log(
+  searches +
+    " exhaustive binary searches, read limits, read-only memory and legacy unlock paths passed.",
 );
