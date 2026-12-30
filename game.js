@@ -1,8 +1,8 @@
-import { Trace, memoryView, watchHit } from "./trace.js?v=0.9.0";
-import { cycleDiagram, routeDiagram } from "./cycles.js?v=0.9.0";
-import { targets } from "./targets.js?v=0.9.0";
-import { grid, erase, put, size, gaps, closeGaps } from "./slots.js?v=0.9.0";
-import { levels, wings, readTree } from "./levels.js?v=0.9.0";
+import { Trace, memoryView, watchHit } from "./trace.js?v=1.0.0";
+import { cycleDiagram, routeDiagram } from "./cycles.js?v=1.0.0";
+import { targets } from "./targets.js?v=1.0.0";
+import { grid, erase, put, size, gaps, closeGaps } from "./slots.js?v=1.0.0";
+import { levels, wings, readTree, available, missingWings } from "./levels.js?v=1.0.0";
 import {
   start,
   step,
@@ -11,22 +11,21 @@ import {
   branches,
   memory,
   writable,
-} from "./engine.js?v=0.9.0";
-import { icon, help } from "./icons.js?v=0.9.0";
-import { display, travel } from "./scene.js?v=0.9.0";
+} from "./engine.js?v=1.0.0";
+import { icon, help } from "./icons.js?v=1.0.0";
+import { display, travel } from "./scene.js?v=1.0.0";
 const $ = (id) => document.getElementById(id);
 const dialog = document.querySelector("dialog"),
   article = document.querySelector("article");
 const pad = (n) => String(n).padStart(2, "0");
-const key = "loopshift-v1";
+import { campaigns, fresh, imported, exported, resume } from "./saves.js?v=1.0.0";
+import { soundButtons, cue, notice } from "./app.js?v=1.0.0";
 const params = new URLSearchParams(location.search);
 const practice = params.has("practice");
 const guest = practice || params.has("guest");
-let data = { at: 0, programs: {}, solved: {}, speed: 1 };
-try {
-  if (!guest) Object.assign(data, JSON.parse(localStorage.getItem(key)));
-} catch {}
-const unlocked = (l) => practice || l.requires.every((n) => data.solved[n]);
+const book = campaigns(() => localStorage);
+let data, onTitle = true;
+const unlocked = (l) => available(l, data.solved);
 const breaks = new Set();
 const watched = new Set();
 const trace = new Trace();
@@ -49,11 +48,7 @@ let l,
   storage = true;
 function save() {
   data.programs[l.i] = code;
-  try {
-    if (!guest) localStorage.setItem(key, JSON.stringify(data));
-  } catch {
-    storage = false;
-  }
+  if (!guest) storage = book.persist();
 }
 function openLevel(i) {
   if (!unlocked(levels[i])) return;
@@ -404,7 +399,7 @@ function update() {
     };
   if ($("score")) $("score").onclick = scores;
   if ($("next"))
-    $("next").onclick = () => (l.i % 6 === 5 ? map() : openLevel(l.i + 1));
+    $("next").onclick = () => (l.i % 6 === 5 || !unlocked(levels[l.i + 1]) ? map() : openLevel(l.i + 1));
 }
 function pause() {
   playing = false;
@@ -466,6 +461,7 @@ function add(op, i = cursor, copy, insert = false) {
     edit(null);
     return;
   }
+  cue("edit");
   const { next, at } = placed;
   const mode = memory.includes(op)
     ? "table"
@@ -504,6 +500,7 @@ function choose(i, kind) {
   render();
 }
 $("world").onclick = (e) => {
+  if (onTitle) return;
   const table = e.target.closest("[data-table]")?.dataset.table;
   if (
     !l.indexed &&
@@ -582,6 +579,7 @@ function conclude() {
     }
     cost += result.steps;
   }
+  cue("win");
   const old = data.solved[l.i];
   data.solved[l.i] = {
     shortest: size(code) <= (old?.size ?? Infinity) ? code : old.shortest,
@@ -594,9 +592,10 @@ function conclude() {
   update();
 }
 function completion() {
-  return `<button id="score" class="stars" title="Optimization">${stars(l.i)}</button><span class="success">✓ ${l.tests.length} tests</span><button id="next">${l.i % 6 === 5 ? "Mission map" : "Next →"}</button>`;
+  return `<button id="score" class="stars" title="Optimization">${stars(l.i)}</button><span class="success">✓ ${l.tests.length} tests</span><button id="next">${l.i % 6 === 5 || !unlocked(levels[l.i + 1]) ? "Mission map" : "Next →"}</button>`;
 }
 function commit(next) {
+  if (!next.error && next.steps > s.steps) cue(code[s.pc]?.op);
   s = trace.record(next);
   motion = null;
   display(s, test.input);
@@ -684,7 +683,7 @@ function instant() {
 }
 function popup(html, atlas = false) {
   pause();
-  update();
+  if (!onTitle) update();
   dialog.classList.toggle("atlas", atlas);
   article.innerHTML = html;
   dialog.showModal();
@@ -696,7 +695,8 @@ function map() {
     .map((name, k) => {
       const group = levels.filter((x) => x.wing === k);
       const first = group[0];
-      const locked = !unlocked(first);
+      const missing = missingWings(k, data.solved);
+      const locked = !group.some(unlocked);
       const here = l.wing === k;
       const complete = group.filter((x) => data.solved[x.i]).length;
       const dots = group
@@ -710,15 +710,22 @@ function map() {
         .join("");
       return `<section class="wing ${locked ? "locked" : ""} ${here ? "current" : ""}"><div class="wingName"><span>${name}</span>
     <small>${locked ? pad(first.i + 1) + " – " + pad(first.i + 6) : complete + " / 6"}</small></div>
-    ${locked ? '<div class="gate">' + icon("lock") + " After " + first.requires.map((i) => pad(i + 1) + " · " + levels[i].name).join(" + ") + "</div>" : '<div class="track">' + dots + "</div>"}</section>`;
+    <div>${missing.length && !group.every(x => data.solved[x.i]) ? '<div class="gate">' + icon("lock") + " Finish " + missing.join(" + ") + "</div>" : ""}
+    ${locked ? "" : '<div class="track">' + dots + "</div>"}</div></section>`;
     })
     .join("");
   popup(
-    `<div class="mapTitle"><small>Loopshift · v0.9.0${practice ? " · Practice" : guest ? " · Guest" : ""}</small>
+    `<div class="mapTitle"><div class="mapTools"><button id="home">${icon("home")} Title</button><button data-sound></button><small></small></div>
   <h2>Mission map <span>${count} / ${levels.length}</span></h2>
   <progress value="${count}" max="${levels.length}" aria-label="Completed missions"></progress></div><div class="paths">${tracks}</div>`,
     true,
   );
+  article.querySelector(".mapTools small").textContent = practice ? "Practice" : guest ? "Guest" : data.name;
+  $("home").onclick = () => {
+    if (guest) location.assign("./");
+    else title();
+  };
+  soundButtons();
   article.querySelector(".current")?.scrollIntoView({ block: "nearest" });
   article
     .querySelectorAll("[data-level]")
@@ -856,14 +863,133 @@ $("speed").onclick = () => {
   save();
 };
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) {
+  if (document.hidden && !onTitle) {
     pause();
     update();
   }
 });
-const entry = Number(params.get("practice")) - 1;
-openLevel(practice && levels[entry] ? entry : data.at);
-if (practice && !levels[entry]) map();
+function summary(game) {
+  return game.name + " · " + Object.keys(game.solved).length + " / " + levels.length;
+}
+function title() {
+  pause();
+  dialog.close();
+  onTitle = true;
+  $("game").hidden = true;
+  $("title").hidden = false;
+  $("hero").append($("stage"));
+  display({place:"home", ram:{}, hand:1, read:0}, [0], true);
+  $("milo").setAttribute("transform", "translate(721 740) scale(1.48)");
+  const recent = book.slots[book.last];
+  $("continue").hidden = !recent;
+  $("continue").className = "lead";
+  $("continue").innerHTML = icon("play") + "<span>Continue<em></em></span>";
+  if (recent) $("continue").querySelector("em").textContent = summary(recent);
+  $("newGame").classList.toggle("lead", !recent);
+  $("newGame").hidden = !book.slots.includes(null);
+  $("newGame").innerHTML = icon("plus") + "New game";
+  $("saves").innerHTML = icon("file") + "Saved games";
+  if (!storage) notice("Not saved on this device. Export your game before leaving.");
+}
+function enter(slot, create = false) {
+  if (create && !book.slots[slot]) book.slots[slot] = fresh(slot);
+  data = book.slots[slot];
+  book.last = slot;
+  playLevel(resume(data));
+}
+function playLevel(index) {
+  onTitle = false;
+  $("space").prepend($("stage"));
+  $("title").hidden = true;
+  $("game").hidden = false;
+  openLevel(index);
+}
+function manage(message = "") {
+  const slots = book.slots.map((game, i) =>
+    '<div class="slot" data-slot="' + i + '">' + (game
+      ? '<button class="load">' + icon("play") + '<span><strong></strong><em></em></span></button>' +
+        '<button class="rename" title="Rename" aria-label="Rename">' + icon("edit") + '</button>' +
+        '<button class="export" title="Export" aria-label="Export">' + icon("install") + '</button>' +
+        '<button class="delete" title="Delete" aria-label="Delete">' + icon("trash") + '</button>'
+      : '<button class="load">' + icon("plus") + 'New game</button><button class="import">Import</button>') +
+    '</div>').join("");
+  popup('<h2>Saved games</h2>' + slots + '<p role="status">' + message + '</p>');
+  article.querySelectorAll(".slot").forEach(row => {
+    const i = Number(row.dataset.slot);
+    const game = book.slots[i];
+    const find = name => row.querySelector(name);
+    find(".load").onclick = () => enter(i, !game);
+    if (!game) {
+      find(".import").onclick = () => {
+        const input = $("upload");
+        input.value = "";
+        input.onchange = async () => {
+          const file = input.files[0];
+          if (!file) return;
+          try {
+            if (file.size > 2000000) throw new Error();
+            const copy = imported(await file.text(), i);
+            if (book.slots[i] || !onTitle) return;
+            book.slots[i] = copy;
+            book.last = i;
+            refresh();
+          } catch { manage("Choose a valid Loopshift save file."); }
+        };
+        input.click();
+      };
+      return;
+    }
+    find("strong").textContent = game.name;
+    find("em").textContent = Object.keys(game.solved).length + " / " + levels.length +
+      " · " + levels[resume(game)].name;
+    find(".rename").onclick = () => {
+      popup('<h2>Rename game</h2><form id="rename"><input aria-label="Name" required maxlength="24"><button class="primary">Save</button></form>');
+      const input = article.querySelector("input");
+      input.value = game.name;
+      input.select();
+      $("rename").onsubmit = e => {
+        e.preventDefault();
+        if (!input.value.trim()) return;
+        game.name = input.value.trim();
+        refresh();
+      };
+    };
+    find(".export").onclick = () => {
+      const link = document.createElement("a");
+      link.download = "Loopshift-" + game.name.replace(/[^\p{L}\p{N}_-]/gu, "-") + ".json";
+      link.href = URL.createObjectURL(new Blob([exported(game)], {type:"application/json"}));
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    };
+    find(".delete").onclick = () => {
+      popup('<h2>Delete saved game?</h2><p></p><div class="confirm"><button id="cancel">Cancel</button><button id="eraseSave">Delete</button></div>');
+      article.querySelector("p").textContent = summary(game);
+      $("cancel").onclick = () => manage();
+      $("eraseSave").onclick = () => {
+        book.slots[i] = null;
+        if (book.last === i) book.last = Math.max(0, book.slots.findIndex(Boolean));
+        refresh();
+      };
+    };
+  });
+}
+function refresh() {
+  storage = book.persist();
+  title();
+  manage(storage ? "" : "Storage unavailable or changed in another tab. Export your game.");
+}
+$("continue").onclick = () => enter(book.last);
+$("newGame").onclick = () => enter(book.slots.indexOf(null), true);
+$("saves").onclick = () => manage();
+if (guest) {
+  data = practice && book.slots[book.last] || fresh(0);
+  const entry = Number(params.get("practice")) - 1;
+  playLevel(unlocked(levels[entry]) ? entry : resume(data));
+  if (practice && !unlocked(levels[entry])) map();
+} else {
+  storage = book.persist();
+  title();
+}
 
 function rowAt(e) {
   const r = e.target.closest(".row");
@@ -1059,7 +1185,7 @@ document.addEventListener(
 window.addEventListener("pointercancel", endDrag);
 window.addEventListener("blur", endDrag);
 document.addEventListener("keydown", (e) => {
-  if (dialog.open) return;
+  if (dialog.open || onTitle) return;
   const k = e.key.toLowerCase(),
     ctrl = e.metaKey || e.ctrlKey;
   if (k === "escape") {

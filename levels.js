@@ -1735,23 +1735,37 @@ links(
   (cells, { entry }) => ({ expected: [entry], maxReads: 5 * cells.length }),
 );
 
-// Display numbers, not save IDs. Retain the short development routes.
+// Display numbers are permanent. Each gate names the final missions of
+// the prerequisite wings. Within a wing, complete missions in sequence.
 const after = {
   Orientation: [],
   Arithmetic: [6],
   Logic: [6],
   "Data handling": [6],
-  Sorting: [6],
-  Sequences: [9],
-  "Number theory": [12],
-  "Indexed memory": [6],
-  "Array sorting": [48],
-  Stacks: [6],
-  Procedures: [56],
-  Search: [45],
-  Permutations: [48],
-  "Dynamic programming": [45],
-  "Linked structures": [48],
+  Sorting: [18, 24],
+  Sequences: [12, 18],
+  "Number theory": [12, 18],
+  "Indexed memory": [18, 24],
+  "Array sorting": [30, 48],
+  Stacks: [18, 24],
+  Procedures: [36, 60],
+  Search: [30, 48],
+  Permutations: [54, 72],
+  "Dynamic programming": [36, 48, 60],
+  "Linked structures": [54, 72],
 };
 for (const l of levels)
   l.requires = l.i % 6 ? [l.i - 1] : after[wings[l.wing]].map((n) => n - 1);
+
+export function missingWings(wing, solved) {
+  return after[wings[wing]]
+    .filter((end) => levels.slice(end - 6, end).some((l) => !solved[l.i]))
+    .map((end) => wings[end / 6 - 1]);
+}
+
+export function available(l, solved) {
+  if (!l) return false;
+  if (solved[l.i]) return true; // Keep earned replays from early releases.
+  return !missingWings(l.wing, solved).length &&
+    levels.slice(l.wing * 6, l.i).every((x) => solved[x.i]);
+}

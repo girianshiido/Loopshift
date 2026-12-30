@@ -1,12 +1,30 @@
 # Loopshift
 
-[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v0.9.0
+[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v1.0.0
 
 A programming puzzle game starring Milo, the last scientist on shift. Build a program by dragging blocks into the editor. Tap a table or line to bind a reference. Run the program, step through it in either direction or use the lightning bolt to check all batches instantly.
 
-There are 90 missions. Complete Orientation to open Arithmetic, Logic, Data handling, Sorting, Indexed memory and Stacks. Missions 09 and 12 open Sequences and Number theory. Complete Indexed memory (43–48) to open Array sorting (49–54), Permutations (73–78) and Linked structures (85–90). Full scan (45) opens Search (67–72) and Dynamic programming (79–84). Finish Return to sender (56) to open Procedures (61–66). Drafts and progress stay in the current browser. [Guest play](https://girianshiido.github.io/Loopshift/?guest) starts a separate unsaved session.
+## Campaign
 
-[Practice mode](https://girianshiido.github.io/Loopshift/?practice) opens all missions in an isolated session. Append a mission number, e.g. [practice 67](https://girianshiido.github.io/Loopshift/?practice=67), to start there directly. The ordinary campaign keeps its 0.4 development prerequisites. Practice neither reads nor writes campaign saves.
+Complete all six missions of each prerequisite wing. One star per mission is enough. The map shows the remaining requirements. Previously solved missions can always be replayed.
+
+| Finish | Opens |
+| --- | --- |
+| Orientation | Arithmetic, Logic, Data handling |
+| Arithmetic + Logic | Sequences, Number theory |
+| Logic + Data handling | Sorting, Indexed memory, Stacks |
+| Sorting + Indexed memory | Array sorting, Search |
+| Sequences + Stacks | Procedures |
+| Sequences + Stacks + Indexed memory | Dynamic programming |
+| Array sorting + Search | Permutations, Linked structures |
+
+## Saves and installation
+
+New game picks a free slot. Continue resumes the last game. Open Mission map → Title to return. Saved games holds three independent campaigns with automatic saving, renaming, JSON backup, restore to a free slot and confirmed deletion. The first launch imports the earlier browser save, leaving the original intact. Drafts for locked missions return when the prerequisites are complete. Export a backup before changing devices or clearing browser storage.
+
+[Guest play](https://girianshiido.github.io/Loopshift/?guest) starts a separate unsaved session. [Practice](https://girianshiido.github.io/Loopshift/?practice) uses a temporary copy of the last campaign. Direct practice links respect the same gates.
+
+Install from the title screen. On iOS, use Safari → Share → Add to Home Screen. Let the first online load finish before playing offline. Update checks for new builds and lights up when one is ready. Sound starts after interaction. The speaker on the title screen or mission map toggles the AI-generated laboratory ambience and effects.
 
 ## Linked structures
 
@@ -68,8 +86,9 @@ Step over a CALL with Shift + F10 or the curved arrow. Execution stops at the re
 
 Serve the root directory over HTTP. The game has no runtime dependencies. GitHub Pages publishes the root of main.
 
-- Run `node test.js` to check reference programs and interpreter failures. The linked structure checks enumerate every successor function and starting index through four nodes.
-- Open `layout-test.html` to check four phone and tablet viewport sizes in isolated practice sessions.
+- Run `npm test` to check reference programs and interpreter failures. The linked structure checks enumerate every successor function and starting index through four nodes.
+- Open `layout-test.html` to check four phone and tablet viewport sizes on the title screen.
+- Update the cache revision in `sw.js` with each deployment. Keep its file list in sync with all runtime assets.
 - Edit `engine.ts` and run `npm install && npm run build` to update the checked-in ES module.
 - Define missions and test generators in `levels.js`. Seeded batches are reproducible.
 - The SVG character and interactions are in `index.html`, `ui.css` and `scene.js`. Editing and simulation controls are in `game.js`.

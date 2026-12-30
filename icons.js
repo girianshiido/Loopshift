@@ -1,4 +1,13 @@
 const icons = {
+  volume: "M3 9h4l5-5v16l-5-5H3z M16 8q4 4 0 8 M19 5q6 7 0 14",
+  mute: "M3 9h4l5-5v16l-5-5H3z M16 9l6 6m0-6-6 6",
+  install: "M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5",
+  update: "M20 5v6h-6 M4 19v-6h6 M20 11a8 8 0 00-15-3M4 13a8 8 0 0015 3",
+  home: "M2 11l10-9 10 9M5 9v12h5v-8h4v8h5V9",
+  edit: "M4 15L16 3l5 5L9 20l-6 1z M13 6l5 5",
+  trash: "M3 6h18M6 6l1 15h10l1-15M9 6V3h6v3m-5 4v7m4-7v7",
+  file: "M3 6h7l2 2h9v12H3z",
+  plus: "M12 4v16M4 12h16",
   compact: "M4 10h16M4 14h16M12 2v5m-3-3 3 3 3-3M12 22v-5m-3 3 3-3 3 3",
   lock: "M5 10h14v11H5z M8 10V7a4 4 0 018 0v3 M12 14v3",
   PUSH: "M3 13h18v8H3z M12 2v8m-4-4 4 4 4-4 M7 17h10",

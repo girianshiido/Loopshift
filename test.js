@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { levels } from "./levels.js";
+import { levels, available, missingWings } from "./levels.js";
 import { run, validate, start, step } from "./engine.js";
 const cmp = (a, b, id) =>
   "L" + b + " -" + a + " P" + (id + 6) + " L" + a + " X" + b + " S" + a + " ";
@@ -467,19 +467,31 @@ for (const l of levels) {
   assert.ok(l.requires.every((i) => i < l.i));
   assert.ok(l.tests.length);
 }
-assert.deepEqual(levels[54].requires, [5]);
-assert.deepEqual(levels[60].requires, [55]);
 assert.equal(levels[58].tests.length, 511);
-console.log(
-  "Stack bounds, return addresses, nested loops, recursion, rewind and progression passed.",
-);
-
-// All 84 previous routes must stay unchanged during development.
-const entries = [null, 6, 6, 6, 6, 9, 12, 6, 48, 6, 56, 45, 48, 45, 48];
+const entries = [[],[6],[6],[6],[18,24],[12,18],[12,18],[18,24],[30,48],
+  [18,24],[36,60],[30,48],[54,72],[36,48,60],[54,72]];
+const progress = {};
 for (const l of levels) {
-  const prior = l.i % 6 === 0 ? entries[l.wing] : l.i;
-  assert.deepEqual(l.requires, prior === null ? [] : [prior - 1]);
+  const prior = l.i % 6 === 0 ? entries[l.wing] : [l.i];
+  assert.deepEqual(l.requires, prior.map(n => n - 1));
+  assert.ok(available(l, progress), l.name);
+  progress[l.i] = {size:1, steps:2};
 }
+const completed = (...wings) => Object.fromEntries(levels
+  .filter(l => wings.includes(l.wing)).map(l => [l.i, progress[l.i]]));
+const choices = (...wings) => {
+  const record = completed(...wings);
+  return levels.filter(l => !record[l.i] && available(l, record)).map(l => l.i + 1);
+};
+assert.deepEqual(choices(), [1]);
+assert.deepEqual(choices(0), [7,13,19]);
+assert.deepEqual(choices(0,1,2), [19,31,37]);
+assert.deepEqual(choices(0,2,3), [7,25,43,55]);
+assert.deepEqual(missingWings(14,completed(8)), ["Search"]);
+assert.equal(available(levels[84],{53:{},71:{}}), false);
+assert.equal(available(levels[84],{84:{}}), true);
+assert.equal(available(levels[85],{84:{}}), false);
+console.log("Campaign gates, replays and reachability passed.");
 const lookup = levels[66];
 const single = { input: [], cells: [2], expected: [], maxReads: 1 };
 for (const op of ["Sa", "Ia", "Da"]) {
@@ -552,7 +564,7 @@ for (let mask = 1; mask < 256; mask++) {
 }
 console.log(
   searches +
-    " exhaustive binary searches, read limits, read-only memory and legacy unlock paths passed.",
+    " exhaustive binary searches, read limits, read-only memory and campaign prerequisites passed.",
 );
 
 // Editing gaps never mutates the previous layout, even with non-sequential
@@ -801,3 +813,36 @@ assert.deepEqual(observe(write, onWrite, "LA Xa"), [null, "[0]  1 → 0"]);
 assert.deepEqual(observe(read, { ...onRead, maxReads: 0 }, "La"), [null]);
 assert.deepEqual(observe(read, { ...onRead, cells: [1, 0] }, "La SB Lb"), ["[0] = 1", null, null]);
 console.log("Watchpoints distinguish reads, changes, identical writes, swaps and failed accesses.");
+
+import { campaigns, fresh, resume, exported, imported } from "./saves.js";
+const legacyGame = { at:84, speed:8, solved:{0:{size:2,steps:6}},
+  programs:{84:[{op:"JUMP",target:3,id:1},{op:"",id:2},{op:"",id:3}]} };
+const legacyText = JSON.stringify(legacyGame);
+const memoryStore = new Map([["loopshift-v1",legacyText]]);
+const reopen = () => campaigns(() => ({
+  getItem: k => memoryStore.get(k) ?? null,
+  setItem: (k,v) => memoryStore.set(k,v),
+}));
+const firstBook = reopen();
+assert.equal(resume(firstBook.slots[0]), 1);
+assert.equal(firstBook.slots[0].programs[84][0].target, 3);
+assert.equal(firstBook.persist(), true);
+const anotherTab = reopen();
+firstBook.slots[1] = fresh(1);
+firstBook.slots[2] = imported(exported(firstBook.slots[0]),2);
+firstBook.slots[2].name = "Saved copy";
+firstBook.slots[0] = null;
+firstBook.last = 2;
+assert.equal(firstBook.persist(), true);
+assert.equal(anotherTab.persist(), false);
+const reopened = reopen();
+assert.equal(reopened.slots[0],null);
+assert.equal(reopened.last,2);
+assert.equal(reopened.slots[2].name,"Saved copy");
+assert.equal(reopened.slots[2].speed,8);
+assert.equal(reopened.slots[1].speed,1);
+assert.equal(memoryStore.get("loopshift-v1"),legacyText);
+assert.throws(() => imported(exported(legacyGame).replace("JUMP","<svg>"),0));
+assert.throws(() => imported("{}",0));
+assert.equal(campaigns(() => { throw Error(); }).persist(),false);
+console.log("Save migration, slot isolation, conflict detection and JSON backups passed.");
