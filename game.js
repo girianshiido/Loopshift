@@ -1,6 +1,6 @@
-import { targets } from "./targets.js?v=0.2.0";
-import { grid, erase, put, size } from "./slots.js?v=0.2.0";
-import { levels, wings } from "./levels.js?v=0.2.0";
+import { targets } from "./targets.js?v=0.3.0";
+import { grid, erase, put, size } from "./slots.js?v=0.3.0";
+import { levels, wings } from "./levels.js?v=0.3.0";
 import {
   start,
   step,
@@ -8,19 +8,22 @@ import {
   validate,
   branches,
   memory,
-} from "./engine.js?v=0.2.0";
-import { icon, help } from "./icons.js?v=0.2.0";
-import { display, travel } from "./scene.js?v=0.2.0";
+  writable,
+} from "./engine.js?v=0.3.0";
+import { icon, help } from "./icons.js?v=0.3.0";
+import { display, travel } from "./scene.js?v=0.3.0";
 const $ = (id) => document.getElementById(id);
 const dialog = document.querySelector("dialog"),
   article = document.querySelector("article");
 const pad = (n) => String(n).padStart(2, "0");
 const key = "loopshift-v1";
+const guest = new URLSearchParams(location.search).has("guest");
 let data = { at: 0, programs: {}, solved: {}, speed: 1 };
 try {
-  Object.assign(data, JSON.parse(localStorage.getItem(key)));
+  if (!guest) Object.assign(data, JSON.parse(localStorage.getItem(key)));
 } catch {}
 const unlocked = (l) => l.requires.every((n) => data.solved[n]);
+const breaks = new Set();
 let l,
   code,
   test,
@@ -42,7 +45,7 @@ let l,
 function save() {
   data.programs[l.i] = code;
   try {
-    localStorage.setItem(key, JSON.stringify(data));
+    if (!guest) localStorage.setItem(key, JSON.stringify(data));
   } catch {
     storage = false;
   }
@@ -50,6 +53,7 @@ function save() {
 function openLevel(i) {
   if (!unlocked(levels[i])) return;
   dialog.close();
+  breaks.clear();
   l = levels[i];
   data.at = i;
   code = grid(data.programs[i] || [], l.limit);
@@ -57,7 +61,12 @@ function openLevel(i) {
   future = [];
   hover = -1;
   $("where").textContent =
-    wings[l.wing] + "  /  " + pad(i + 1) + "   ·   " + l.name;
+    (guest ? "Guest · " : "") +
+    wings[l.wing] +
+    "  /  " +
+    pad(i + 1) +
+    "   ·   " +
+    l.name;
   document.querySelector("h1").textContent = l.goal;
   $("blocks").innerHTML = l.ops.map((op) => block({ op }, true)).join("");
   $("blocks").scrollTop = $("scroll").scrollTop = 0;
@@ -83,7 +92,8 @@ function block(c, palette = false) {
     '<span class="arg" data-arg="' + kind + '">' + text + "</span>";
   let args = "";
   if (!palette) {
-    if (memory.includes(op)) args = arg("table", c.table || "?");
+    if (memory.includes(op))
+      args = arg("table", c.indirect ? "[" + c.table + "]" : c.table || "?");
     if (op === "IF") args = arg("cond", c.cond);
     if (op === "REPEAT") args = arg("n", c.n + "×");
     if (branches.includes(op)) {
@@ -113,9 +123,12 @@ function render() {
         x.target != null &&
         code.findIndex((t) => t.id === x.target) <= i,
     ).length;
-    return `<div class="row${marked ? " marked" : ""}${cursor === i ? " selected" : ""}${target ? " target" : ""}" data-i="${i}"><span class="num">${pad(i + 1)}</span>${c.op ? '<div style="width:' + Math.min(1.3, depth * 0.7) + 'em"></div>' + block(c) + '<button class="del" aria-label="Remove line ' + (i + 1) + '">×</button>' : '<div class="slot">' + (!i && !l.i ? "Drag a block here" : "") + "</div>"}</div>`;
+    return `<div class="row${marked ? " marked" : ""}${cursor === i ? " selected" : ""}${target ? " target" : ""}" data-i="${i}"><span class="num${breaks.has(i) ? " stopHere" : ""}" title="Toggle breakpoint">${pad(i + 1)}</span>${c.op ? '<div style="width:' + Math.min(1.3, depth * 0.7) + 'em"></div>' + block(c) + '<button class="del" aria-label="Remove line ' + (i + 1) + '">×</button>' : '<div class="slot">' + (!i && !l.i ? "Drag a block here" : "") + "</div>"}</div>`;
   }).join("");
-  $("world").classList.toggle("choosing", pending?.kind === "table");
+  $("world").classList.toggle(
+    "choosing",
+    !l.indexed && pending?.kind === "table",
+  );
   update();
 }
 function visible(i) {
@@ -126,6 +139,49 @@ function visible(i) {
   else if (r.offsetTop + r.offsetHeight > a.scrollTop + a.clientHeight)
     a.scrollTop = r.offsetTop + r.offsetHeight - a.clientHeight + 3;
 }
+function registers(active) {
+  const box = $("registers");
+  box.hidden = !l.indexed;
+  $("lab").classList.toggle("indexed", !!l.indexed);
+  $("input").parentElement.hidden = !test.input.length;
+  $("outLabel").textContent = test.final ? "GOAL" : "OUT";
+  if (!l.indexed) return;
+  const choosing = pending?.kind === "table",
+    op = code[active]?.op;
+  const accessing = motion ? code[s.pc] : code[s.last];
+  const pointer = accessing?.indirect ? accessing.table : null;
+  const live = pointer ? s.ram[pointer] : null;
+  const direct =
+    accessing && memory.includes(accessing.op) ? accessing.table : null;
+  const groups = Object.keys(l.ram)
+    .map((k) => {
+      const n = k === "N";
+      const value = s.ram[k];
+      const indirect = s.ram["@" + value];
+      const enabled = choosing && !(n && writable(op));
+      return `<div class="reg ${direct === k ? "used" : ""}">
+      <button data-reg="${k}" aria-label="Register ${k}" ${enabled ? "" : "disabled"}><b>${k}</b> ${value ?? "–"}</button>
+      ${n ? "" : `<button data-reg="${k}" data-indirect aria-label="Cell at ${k}" ${choosing ? "" : "disabled"} class="${pointer === k ? "access" : ""}">[${k}] <span>${indirect ?? "·"}</span></button>`}</div>`;
+    })
+    .join("");
+  const writes =
+    test.maxWrites === undefined
+      ? ""
+      : `<small title="Array writes">✎ ${s.writes}/${test.maxWrites}</small>`;
+  box.innerHTML = groups + writes;
+  box.classList.toggle("selecting", choosing);
+  for (const cell of $("benches").querySelectorAll(".cell"))
+    cell.classList.toggle("lit", cell.dataset.table === "@" + live);
+}
+$("registers").onclick = (e) => {
+  const b = e.target.closest("[data-reg]");
+  if (!b || b.disabled || pending?.kind !== "table") return;
+  change(pending.i, {
+    table: b.dataset.reg,
+    indirect: b.hasAttribute("data-indirect"),
+  });
+};
+
 function update() {
   const active =
     fault >= 0
@@ -144,6 +200,7 @@ function update() {
     row.classList.toggle("invalid", i === active && !!(fault >= 0 || s.error));
   }
   if (active >= 0) visible(active);
+  registers(active);
   $("play").innerHTML =
     icon(playing ? "pause" : "play") +
     (playing ? "Pause" : s.steps && !s.done && !s.error ? "Resume" : "Run");
@@ -154,19 +211,22 @@ function update() {
   $("input").innerHTML = test.input
     .map((v, i) => token(v, i < s.read ? "used" : ""))
     .join("");
-  $("output").innerHTML =
-    Array.from(
-      { length: Math.max(test.expected.length, s.out.length) },
-      (_, i) =>
-        token(
-          s.out[i] ?? test.expected[i],
-          i < s.out.length
-            ? s.out[i] === test.expected[i]
-              ? "good"
-              : "bad"
-            : "",
-        ),
-    ).join("") || "∅";
+  $("output").innerHTML = test.final
+    ? test.final
+        .map((v, i) => token(v, s.ram["@" + i] === v ? "good" : ""))
+        .join("")
+    : Array.from(
+        { length: Math.max(test.expected.length, s.out.length) },
+        (_, i) =>
+          token(
+            s.out[i] ?? test.expected[i],
+            i < s.out.length
+              ? s.out[i] === test.expected[i]
+                ? "good"
+                : "bad"
+              : "",
+          ),
+      ).join("") || "∅";
   for (const [id, n] of [
     ["input", s.read],
     ["output", s.out.length],
@@ -184,7 +244,9 @@ function update() {
     content =
       pending.kind === "target"
         ? "Select a destination line."
-        : "Tap a table in the lab.";
+        : l.indexed
+          ? "A = register  ·  [A] = cell at index A"
+          : "Tap a table in the lab.";
   if (s.error)
     content =
       '<span class="warn">Line ' +
@@ -212,7 +274,7 @@ function reset(t = l.tests[0]) {
   pause();
   test = t;
   motion = pending = null;
-  s = start(l, code);
+  s = start(l, code, t);
   cursor = -1;
   timeline = [];
   msg = "";
@@ -230,6 +292,7 @@ function edit(next, select = null) {
   if (history.length > 150) history.shift();
   future = [];
   code = next;
+  for (const i of breaks) if (!code[i].op) breaks.delete(i);
   reset();
   save();
   if (select) {
@@ -268,6 +331,7 @@ function undo(redo = false) {
   if (!src.length) return;
   dst.push(code);
   code = src.pop();
+  for (const i of breaks) if (!code[i].op) breaks.delete(i);
   reset();
   save();
 }
@@ -291,7 +355,8 @@ function choose(i, kind) {
 }
 $("world").onclick = (e) => {
   const table = e.target.closest("[data-table]")?.dataset.table;
-  if (table && pending?.kind === "table") change(pending.i, { table });
+  if (!l.indexed && table && pending?.kind === "table")
+    change(pending.i, { table });
 };
 function check() {
   pending = null;
@@ -370,7 +435,7 @@ function commit(next) {
   s = next;
   motion = null;
   display(s, test.input);
-  if (s.error) pause();
+  if (s.error || (!s.done && breaks.has(s.pc))) pause();
   if (s.done) conclude();
   else update();
 }
@@ -387,7 +452,7 @@ function tick(time) {
       commit(next);
       return;
     }
-    motion = { ...travel(s, next, code[s.pc].op), next, elapsed: 0 };
+    motion = { ...travel(s, next, code[s.pc]), next, elapsed: 0 };
     update();
   }
   motion.elapsed += dt;
@@ -442,7 +507,7 @@ function popup(html, atlas = false) {
 }
 function map() {
   popup(
-    "<small>Loopshift  ·  v0.2.0</small><h2>Mission map · " +
+    "<small>Loopshift  ·  v0.3.0</small><h2>Mission map · " +
       Object.keys(data.solved).length +
       " / " +
       levels.length +
@@ -499,7 +564,10 @@ $("hint").onclick = () =>
   );
 $("guide").onclick = () =>
   popup(
-    "<small>Loopshift · Field guide</small><h2>Milo’s first shift</h2><p>The lab robots are on strike. Program Milo to handle each batch.</p><p>Drag to any row, or tap a blank row and then a block. Jumps can target empty rows. Execution skips gaps for free. Choose a table or a line when prompted. Tap a parameter to change it. On touchscreens, swipe to scroll or hold briefly before moving a line. Drag a line out to delete it.</p><p>IN shows the queue. Dashed OUT slots show the target. Solve every batch with the same code.</p>" +
+    (l.indexed
+      ? "<small>Field guide</small><h2>Indexed memory</h2><p>The numbered cells form a rack. N is the length. Indices run from 0 to N − 1.</p><p><b>LOAD A</b> reads the register. If A holds 2, <b>LOAD [A]</b> reads cell 2 and <b>STORE [A]</b> writes to cell 2. Brackets work with every memory block.</p><p>GOAL shows the required final rack. Green cells already match. OUT means send the results instead.</p>"
+      : "<small>Loopshift · Field guide</small><h2>Milo’s first shift</h2><p>The lab robots are on strike. Program Milo to handle each batch.</p><p>Drag to any row, or tap a blank row and then a block. Jumps can target empty rows. Execution skips gaps for free. Choose a table or a line when prompted. Tap a parameter to change it. On touchscreens, swipe to scroll or hold briefly before moving a line. Drag a line out to delete it.</p><p>IN shows the queue. Dashed OUT slots show the target. Solve every batch with the same code.</p>") +
+      "<p>Tap an occupied line number to pause before it. Tap again to remove the breakpoint.</p>" +
       l.ops
         .map((op) => "<p><b>" + op + "</b> · " + help[op] + "</p>")
         .join("") +
@@ -517,7 +585,7 @@ $("step").onclick = advance;
 $("test").onclick = instant;
 $("stop").onclick = () => reset();
 $("speed").onclick = () => {
-  data.speed = data.speed === 8 ? 1 : data.speed * 2;
+  data.speed = data.speed >= 32 ? 1 : data.speed === 8 ? 32 : data.speed * 2;
   update();
   save();
 };
@@ -540,6 +608,12 @@ function lineClick(e) {
   if (i < 0 || !code[i]) return;
   if (e.target.closest(".del")) {
     remove(i);
+    return;
+  }
+  if (code[i].op && e.target.closest(".num") && !pending) {
+    if (breaks.has(i)) breaks.delete(i);
+    else breaks.add(i);
+    e.target.closest(".num").classList.toggle("stopHere", breaks.has(i));
     return;
   }
   const arg = e.target.closest(".arg")?.dataset.arg;

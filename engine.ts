@@ -3,18 +3,31 @@ export type Line = {
   id: number;
   op: string;
   table?: string;
+  indirect?: boolean;
   target?: number;
   cond?: string;
   n?: number;
 };
-export type Case = { input: Value[]; expected: Value[] };
+export type Case = {
+  input: Value[];
+  expected: Value[];
+  cells?: (Value | null)[];
+  final?: Value[];
+  maxWrites?: number;
+  online?: boolean;
+};
 export type Rules = {
   ram: Record<string, Value | null>;
   ops: string[];
   limit: number;
   conditions: string[];
+  indexed?: boolean;
 };
 export const memory = ["STORE", "LOAD", "SWAP", "INC", "DEC", "ADD", "SUB"];
+const writes = ["STORE", "SWAP", "INC", "DEC"];
+export function writable(op: string) {
+  return writes.includes(op);
+}
 export const branches = ["JUMP", "IF", "REPEAT"];
 export function validate(code: Line[], level: Rules) {
   if (!code.some((c) => c.op))
@@ -30,6 +43,12 @@ export function validate(code: Line[], level: Rules) {
       (!c.table || !Object.hasOwn(level.ram, c.table))
     )
       return fail("Choose a table.");
+    if (
+      c.indirect &&
+      (!level.indexed || !memory.includes(c.op) || c.table === "N")
+    )
+      return fail("Choose an index register.");
+    if (c.table === "N" && writable(c.op)) return fail("N is read-only.");
     if (c.op === "IF" && !level.conditions.includes(c.cond || ""))
       return fail("Choose a condition.");
     if (branches.includes(c.op)) {
@@ -46,14 +65,20 @@ function executable(code: Line[], pc: number) {
   while (pc < code.length && !code[pc].op) pc++;
   return pc;
 }
-export function start(level: Rules, code: Line[] = []) {
+export function start(level: Rules, code: Line[] = [], test?: Case) {
+  const ram = { ...level.ram };
+  if (test?.cells) {
+    ram.N = test.cells.length;
+    test.cells.forEach((v, i) => (ram["@" + i] = v));
+  }
   return {
     pc: executable(code, 0),
     steps: 0,
     read: 0,
     out: [] as Value[],
     hand: null as Value | null,
-    ram: { ...level.ram },
+    ram,
+    writes: 0,
     loops: {} as Record<number, number>,
     error: "",
     done: false,
@@ -62,6 +87,20 @@ export function start(level: Rules, code: Line[] = []) {
   };
 }
 export type State = ReturnType<typeof start>;
+// Resolve on every execution, before any mutation (including SWAP).
+export function address(c: Line, ram: State["ram"]) {
+  const t = c.table || "";
+  if (!c.indirect) return { key: t };
+  const i = ram[t];
+  if (typeof i !== "number" || !Number.isSafeInteger(i))
+    return { key: "", error: t + " must hold an integer index." };
+  if (i < 0 || i >= Number(ram.N))
+    return {
+      key: "",
+      error: t + " = " + i + " · valid indices 0–" + (Number(ram.N) - 1) + ".",
+    };
+  return { key: "@" + i };
+}
 export function step(code: Line[], test: Case, prev: State): State {
   if (prev.error || prev.done) return prev;
   const s = {
@@ -79,6 +118,20 @@ export function step(code: Line[], test: Case, prev: State): State {
     if (s.read !== input.length) return fail("Samples left at IN.");
     if (s.out.length < expected.length)
       return fail("Missing output · expected " + expected[s.out.length] + ".");
+    if (test.final) {
+      for (const [i, v] of test.final.entries()) {
+        if (s.ram["@" + i] !== v)
+          return fail(
+            "Cell " +
+              i +
+              " · expected " +
+              v +
+              ", found " +
+              (s.ram["@" + i] ?? "empty") +
+              ".",
+          );
+      }
+    }
     s.done = true;
     return s;
   }
@@ -86,7 +139,9 @@ export function step(code: Line[], test: Case, prev: State): State {
   const c = code[s.pc];
   if (!c || (c.op === "TAKE" && s.read === input.length)) return finish();
   if (++s.steps > 4000) return fail("Step limit reached. Check your loops.");
-  const { op, table: t = "", cond } = c,
+  const { key: t, error } = address(c, s.ram);
+  if (error) return fail(error);
+  const { op, cond } = c,
     a = s.ram[t],
     h = s.hand;
   const dest = code.findIndex((x) => x.id === c.target);
@@ -96,19 +151,36 @@ export function step(code: Line[], test: Case, prev: State): State {
   )
     return fail("Milo’s paws are empty.");
   if (memory.includes(op)) {
-    s.place = t;
+    if (t === "N" && writable(op)) return fail("N is read-only.");
+    // Registers travel with Milo. Only an access to the rack requires walking.
+    if (!test.cells || c.indirect) s.place = t;
     if (a == null && !["STORE", "SWAP"].includes(op))
-      return fail("Table " + t + " is empty.");
+      return fail(
+        (c.indirect ? "Cell " + t.slice(1) : "Table " + t) + " is empty.",
+      );
     if (
       ["ADD", "SUB", "INC", "DEC"].includes(op) &&
       (typeof a !== "number" ||
         (["ADD", "SUB"].includes(op) && typeof h !== "number"))
     )
       return fail("Numbers only.");
+    if (c.indirect && writable(op)) {
+      if (test.maxWrites !== undefined && s.writes >= test.maxWrites)
+        return fail("Array write limit reached (" + test.maxWrites + ").");
+      s.writes++;
+    }
   }
   s.pc++;
   switch (op) {
     case "TAKE":
+      // Online insertion: the previous prefix must already be in order.
+      if (test.online && s.read) {
+        const prefix = input
+          .slice(0, s.read)
+          .sort((a, b) => Number(a) - Number(b));
+        if (prefix.some((v, i) => s.ram["@" + i] !== v))
+          return fail("Sort the first " + s.read + " cells before TAKE.");
+      }
       s.hand = input[s.read++];
       s.place = "in";
       break;
@@ -180,7 +252,7 @@ export function step(code: Line[], test: Case, prev: State): State {
   return s.pc === code.length ? finish() : s;
 }
 export function run(code: Line[], level: Rules, test: Case) {
-  let s = start(level, code);
+  let s = start(level, code, test);
   const invalid = validate(code, level);
   if (invalid) return { ...s, error: invalid.message, last: invalid.line };
   while (!s.done && !s.error) s = step(code, test, s);

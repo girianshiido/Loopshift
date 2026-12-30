@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#0b2031" />
     <title>Loopshift</title>
     <link rel="icon" href="icon.svg" />
-    <link rel="stylesheet" href="ui.css?v=0.2.0" />
+    <link rel="stylesheet" href="ui.css?v=0.3.0" />
   </head>
   <body>
     <main>
@@ -209,13 +209,14 @@
             </svg>
           </div>
         </div>
+        <div id="registers" hidden></div>
         <div id="trays">
           <div>
             <b>IN</b>
             <div id="input"></div>
           </div>
           <div>
-            <b>OUT</b>
+            <b id="outLabel">OUT</b>
             <div id="output"></div>
           </div>
         </div>
@@ -267,6 +268,6 @@
       <button id="close" aria-label="Close">×</button>
       <article></article>
     </dialog>
-    <script type="module" src="game.js?v=0.2.0"></script>
+    <script type="module" src="game.js?v=0.3.0"></script>
   </body>
 </html>

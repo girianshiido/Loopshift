@@ -1,10 +1,18 @@
 # Loopshift
 
-[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v0.2.0
+[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v0.3.0
 
 A programming puzzle game starring Milo, the last scientist on shift. Build a program by dragging blocks into the editor. Tap a table or line to bind a reference. Run the program, step through it in either direction or use the lightning bolt to check all batches instantly.
 
-Six introductory missions unlock four independent paths with six missions each. Arithmetic missions 09 and 12 open two more wings, Sequences and Number theory, for a total of 42 missions. Progress and drafts are saved in the current browser.
+There are 54 missions. Complete Orientation to open Arithmetic, Logic, Data handling, Sorting and Indexed memory. Missions 09 and 12 open Sequences and Number theory. Complete Indexed memory (43–48) to open Array sorting (49–54). Drafts and progress stay in the current browser. [Guest play](https://girianshiido.github.io/Loopshift/?guest) starts a separate unsaved session.
+
+## Indexed memory
+
+The rack has one to eight numbered cells. N holds its read-only length. Tap a memory block and choose a direct register such as A, or the bracketed operand [A]. For example, if A holds 2, LOAD A picks up 2 and LOAD [A] copies cell 2. Cell indices start at zero. STORE, LOAD, ADD, SUB, SWAP, INC and DEC resolve indirect operands at execution time. An invalid address stops the program on the offending line.
+
+GOAL specifies a required final rack. OUT specifies an output stream. The selection challenge caps array writes at 2(N − 1). The insertion challenge checks the sorted prefix before each new TAKE. Any program satisfying the objective and constraints on every test can pass.
+
+Tap an occupied line number to toggle a breakpoint. Continuous execution pauses on reaching that line. Single stepping and instant tests ignore breakpoints.
 
 ## Development
 

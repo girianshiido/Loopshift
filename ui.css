@@ -883,3 +883,167 @@ article th {
     padding: 1.2rem 0.8rem;
   }
 }
+/* Indexed laboratory. The upper tier carries scratch registers, the lower
+   tier shows the value at each address. Both are direct operand choices. */
+#lab.indexed {
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+}
+#trays > div[hidden],
+#registers[hidden] {
+  display: none;
+}
+#registers {
+  display: flex;
+  align-items: stretch;
+  gap: 0.45em;
+  justify-content: center;
+  min-width: 0;
+}
+.reg {
+  display: flex;
+  align-items: stretch;
+  flex: 1;
+  max-width: 12em;
+  font:
+    bold 0.96rem ui-monospace,
+    Menlo,
+    monospace;
+  min-width: 0;
+  gap: 2px;
+}
+.reg button {
+  flex: 1;
+  min-width: 0;
+  gap: 0.42em;
+  background: #1a3b4e;
+  border: 1px solid #33586b;
+  padding: 0.48em 0.16em;
+  border-radius: 8px;
+  white-space: nowrap;
+  color: #effaf8;
+}
+.reg button:first-child b {
+  color: #8ed6ff;
+}
+.reg button[data-indirect] {
+  background: #263950;
+  color: #ffdca5;
+}
+.reg button[data-indirect] span {
+  color: white;
+}
+.reg:has([data-indirect]) button:first-child {
+  border-radius: 8px 2px 2px 8px;
+}
+.reg button[data-indirect] {
+  border-radius: 2px 8px 8px 2px;
+}
+.reg button:disabled {
+  opacity: 1;
+}
+.reg.used button:first-child {
+  border-color: #82ceff;
+  background: #235773;
+}
+.reg button.access {
+  border-color: var(--mint);
+  background: #12574e;
+}
+.reg button:enabled {
+  border-color: var(--mint);
+  box-shadow: 0 0 0 1px #69ebbe44;
+}
+.reg button:enabled:hover {
+  background: #277463;
+}
+#registers small {
+  align-self: center;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+#world .cell[data-table] {
+  pointer-events: none;
+}
+#world .lit .surface {
+  stroke: var(--mint);
+  stroke-width: 9;
+  filter: drop-shadow(0 0 10px #27b895);
+}
+#world .lit .index {
+  fill: #fff7cd;
+}
+.num {
+  cursor: pointer;
+  position: relative;
+}
+.num:hover {
+  color: #ffffff;
+}
+.num.stopHere:before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: 50%;
+  background: #ff8177;
+  transform: translateY(-50%);
+}
+.indexed #trays > div {
+  padding: 0.52em 0.65em;
+}
+@media (max-width: 1050px) {
+  .reg {
+    font-size: 0.84rem;
+  }
+  #registers {
+    gap: 0.3em;
+  }
+  .reg button {
+    gap: 0.2em;
+  }
+}
+@media (max-width: 860px) {
+  .reg button[data-indirect] span {
+    display: none;
+  }
+  .reg {
+    font-size: 0.92rem;
+  }
+  .reg button {
+    min-height: 2.55em;
+  }
+  .indexed #trays > div {
+    padding: 0.25em 0.42em;
+    gap: 0.36em;
+  }
+  .indexed #trays {
+    gap: 0.3em;
+  }
+  .indexed .token {
+    font-size: 0.8rem;
+    min-width: 1.75em;
+    height: 1.88em;
+  }
+  #registers small {
+    font-size: 0.69rem;
+  }
+  .num.stopHere:before {
+    left: 0;
+    width: 4px;
+    height: 85%;
+    border-radius: 4px;
+  }
+}
+@media (max-width: 355px), (orientation: landscape) and (max-width: 740px) {
+  .reg {
+    font-size: 0.84rem;
+  }
+  #registers {
+    gap: 3px;
+  }
+  #registers small {
+    font-size: 0.65rem;
+  }
+}

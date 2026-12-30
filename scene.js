@@ -35,6 +35,25 @@ function bench(x, key, v) {
  <rect class="surface" x="-99" y="-105" width="198" height="67" rx="30" fill="#ffe5ab" stroke="#705038" stroke-width="5"/>
  <text y="29" text-anchor="middle" fill="#fff4cc" font-size="58">${key}</text><g class="sample">${chip(v, 0, -118)}</g></g>`;
 }
+// A contiguous bank of numbered cells. Keep the transfer point 100 units
+// below Milo so the same physical gesture works on either kind of storage.
+function rack(ram) {
+  const n = ram.N,
+    pitch = Math.min(151, 866 / n);
+  return Array.from({ length: n }, (_, i) => {
+    const x = 724 + (i - (n - 1) / 2) * pitch,
+      y = n > 6 ? 806 : 832;
+    positions["@" + i] = [x, y - 205];
+    const w = pitch - 5;
+    return `<g transform="translate(${x} ${y})" class="cell" data-table="@${i}" aria-label="Cell ${i}">
+      <ellipse cy="18" rx="${pitch * 0.55}" ry="25" fill="#613013" opacity=".23"/>
+      <rect x="${-w / 2}" y="-66" width="${w}" height="99" rx="14" fill="#244945" stroke="#1b3437" stroke-width="5"/>
+      <rect class="surface" x="${-w / 2}" y="-84" width="${w}" height="49" rx="12" fill="#d2a460" stroke="#705038" stroke-width="5"/>
+      <ellipse cy="-58" rx="${w * 0.39}" ry="12" fill="#765331"/>
+      <text class="index" y="16" text-anchor="middle" fill="#beffe7" font-size="54">${i}</text>
+      <g class="sample" transform="translate(0 -105) scale(.87)">${chip(ram["@" + i], 0, 0)}</g></g>`;
+  }).join("");
+}
 function doors(state, input) {
   const v = input[state.read];
   const shutter = el("inShutter");
@@ -178,22 +197,26 @@ export function display(s, input, reset = false) {
   const entries = Object.entries(s.ram);
   if (ram !== s.ram) {
     ram = s.ram;
-    el("benches").innerHTML = entries
-      .map(([key, v], i) =>
-        bench(724 + 235 * (i - (entries.length - 1) / 2), key, v),
-      )
-      .join("");
+    el("benches").innerHTML = s.ram.N
+      ? rack(s.ram)
+      : entries
+          .map(([key, v], i) =>
+            bench(724 + 235 * (i - (entries.length - 1) / 2), key, v),
+          )
+          .join("");
   }
   doors(s, input);
   el("held").innerHTML = chip(s.hand, 0, 0);
   place(...positions[current]);
 }
-export function travel(s, next, op) {
+export function travel(s, next, line) {
+  const { op } = line;
   const [x, y] = positions[current],
     [tx, ty] = positions[next.place];
   const distance = Math.hypot(tx - x, ty - y);
   if (tx !== x) facing = Math.sign(tx - x);
   const atTable =
+    (!s.ram.N || line.indirect) &&
     Object.hasOwn(s.ram, next.place) &&
     !["IF", "JUMP", "REPEAT"].includes(op) &&
     !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -205,7 +228,9 @@ export function travel(s, next, op) {
         : 680
       : ["JUMP", "REPEAT", "IF"].includes(op)
         ? 260
-        : 410;
+        : s.ram.N && !["TAKE", "SEND"].includes(op)
+          ? 290
+          : 410;
   return {
     duration: walk + action,
     draw(ms) {

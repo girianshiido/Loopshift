@@ -1,4 +1,8 @@
 export const memory = ["STORE", "LOAD", "SWAP", "INC", "DEC", "ADD", "SUB"];
+const writes = ["STORE", "SWAP", "INC", "DEC"];
+export function writable(op) {
+    return writes.includes(op);
+}
 export const branches = ["JUMP", "IF", "REPEAT"];
 export function validate(code, level) {
     if (!code.some((c) => c.op))
@@ -14,6 +18,11 @@ export function validate(code, level) {
         if (memory.includes(c.op) &&
             (!c.table || !Object.hasOwn(level.ram, c.table)))
             return fail("Choose a table.");
+        if (c.indirect &&
+            (!level.indexed || !memory.includes(c.op) || c.table === "N"))
+            return fail("Choose an index register.");
+        if (c.table === "N" && writable(c.op))
+            return fail("N is read-only.");
         if (c.op === "IF" && !level.conditions.includes(c.cond || ""))
             return fail("Choose a condition.");
         if (branches.includes(c.op)) {
@@ -32,20 +41,41 @@ function executable(code, pc) {
         pc++;
     return pc;
 }
-export function start(level, code = []) {
+export function start(level, code = [], test) {
+    const ram = { ...level.ram };
+    if (test?.cells) {
+        ram.N = test.cells.length;
+        test.cells.forEach((v, i) => (ram["@" + i] = v));
+    }
     return {
         pc: executable(code, 0),
         steps: 0,
         read: 0,
         out: [],
         hand: null,
-        ram: { ...level.ram },
+        ram,
+        writes: 0,
         loops: {},
         error: "",
         done: false,
         place: "home",
         last: -1,
     };
+}
+// Resolve on every execution, before any mutation (including SWAP).
+export function address(c, ram) {
+    const t = c.table || "";
+    if (!c.indirect)
+        return { key: t };
+    const i = ram[t];
+    if (typeof i !== "number" || !Number.isSafeInteger(i))
+        return { key: "", error: t + " must hold an integer index." };
+    if (i < 0 || i >= Number(ram.N))
+        return {
+            key: "",
+            error: t + " = " + i + " · valid indices 0–" + (Number(ram.N) - 1) + ".",
+        };
+    return { key: "@" + i };
 }
 export function step(code, test, prev) {
     if (prev.error || prev.done)
@@ -66,6 +96,18 @@ export function step(code, test, prev) {
             return fail("Samples left at IN.");
         if (s.out.length < expected.length)
             return fail("Missing output · expected " + expected[s.out.length] + ".");
+        if (test.final) {
+            for (const [i, v] of test.final.entries()) {
+                if (s.ram["@" + i] !== v)
+                    return fail("Cell " +
+                        i +
+                        " · expected " +
+                        v +
+                        ", found " +
+                        (s.ram["@" + i] ?? "empty") +
+                        ".");
+            }
+        }
         s.done = true;
         return s;
     }
@@ -75,23 +117,43 @@ export function step(code, test, prev) {
         return finish();
     if (++s.steps > 4000)
         return fail("Step limit reached. Check your loops.");
-    const { op, table: t = "", cond } = c, a = s.ram[t], h = s.hand;
+    const { key: t, error } = address(c, s.ram);
+    if (error)
+        return fail(error);
+    const { op, cond } = c, a = s.ram[t], h = s.hand;
     const dest = code.findIndex((x) => x.id === c.target);
     if (!["TAKE", "LOAD", "INC", "DEC", "JUMP", "REPEAT", "SWAP"].includes(op) &&
         h === null)
         return fail("Milo’s paws are empty.");
     if (memory.includes(op)) {
-        s.place = t;
+        if (t === "N" && writable(op))
+            return fail("N is read-only.");
+        // Registers travel with Milo. Only an access to the rack requires walking.
+        if (!test.cells || c.indirect)
+            s.place = t;
         if (a == null && !["STORE", "SWAP"].includes(op))
-            return fail("Table " + t + " is empty.");
+            return fail((c.indirect ? "Cell " + t.slice(1) : "Table " + t) + " is empty.");
         if (["ADD", "SUB", "INC", "DEC"].includes(op) &&
             (typeof a !== "number" ||
                 (["ADD", "SUB"].includes(op) && typeof h !== "number")))
             return fail("Numbers only.");
+        if (c.indirect && writable(op)) {
+            if (test.maxWrites !== undefined && s.writes >= test.maxWrites)
+                return fail("Array write limit reached (" + test.maxWrites + ").");
+            s.writes++;
+        }
     }
     s.pc++;
     switch (op) {
         case "TAKE":
+            // Online insertion: the previous prefix must already be in order.
+            if (test.online && s.read) {
+                const prefix = input
+                    .slice(0, s.read)
+                    .sort((a, b) => Number(a) - Number(b));
+                if (prefix.some((v, i) => s.ram["@" + i] !== v))
+                    return fail("Sort the first " + s.read + " cells before TAKE.");
+            }
             s.hand = input[s.read++];
             s.place = "in";
             break;
@@ -162,7 +224,7 @@ export function step(code, test, prev) {
     return s.pc === code.length ? finish() : s;
 }
 export function run(code, level, test) {
-    let s = start(level, code);
+    let s = start(level, code, test);
     const invalid = validate(code, level);
     if (invalid)
         return { ...s, error: invalid.message, last: invalid.line };

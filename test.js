@@ -48,6 +48,18 @@ const solutions = [
   "T SA SB LA -B P5 N10 LB O DB P4 J1",
   "T SA SB DB LB -C Z13 LA -B P9 Z1 J4 LA O J1",
   "T SA -A SB LA -C N11 SA IB J5 +C O LB P2 J1",
+  "T SA La O J1",
+  "T SA T Sa J1",
+  "La O IA -N N1",
+  "LN SA DA La O LA P3",
+  "T SA Ia J1",
+  "LN SB DB -A N12 Z12 La Xb Sa IA J3 LA",
+  "IB -N Z13 La -b P9 IA J1 La Xb Sa J7 LA",
+  "LN SC DC Z21 LC -C SA SB IB La -b P14 J17 La Xb Sa IA -C N9 J3 LC",
+  "IA -N Z11 La -b P8 J1 LA SB J1 LB O",
+  "LA SB SC IC -N Z14 Lc -b P11 J4 LC SB J4 LB -A Z20 La Xb Sa IA -N N1",
+  "LN SA DA Z17 LA SB DB La -b N12 J17 La Xb Sa DA P5 LA",
+  "T Sa LA SC Z18 LC SB DB Lc -b N13 J18 Lc Xb Sc DC P6 IA J1",
 ];
 const names = {
   T: "TAKE",
@@ -70,7 +82,8 @@ function parse(str) {
   return str.split(" ").map(([k, a, ...rest], i) => ({
     op: names[k],
     id: i + 1,
-    table: a,
+    table: a?.toUpperCase(),
+    indirect: /^[abc]$/.test(a),
     cond: { P: "POS", Z: "ZERO", F: "LETTER", N: "NEG" }[k],
     n: Number(a),
     target: Number(k === "R" ? rest.join("") : a + rest.join("")),
@@ -176,3 +189,85 @@ assert.equal(result.steps, 9);
 console.log(
   "Blank targets, deletion, insertion, moves, limits, loops and legacy saves passed.",
 );
+
+// Exercise the addressing model independently of the campaign solutions.
+const lab = levels[51];
+const probe = { input: [], expected: [], cells: [6, 1, -2] };
+for (const index of [-1, 3, 1.3, null, "I"]) {
+  const result = run(
+    parse("La"),
+    { ...lab, ram: { ...lab.ram, A: index } },
+    probe,
+  );
+  assert.match(result.error, /integer index|valid indices/);
+  assert.equal(result.last, 0);
+}
+assert.match(validate(parse("Sa"), levels[2]).message, /index register/);
+for (const write of ["SN", "XN", "IN", "DN"]) {
+  assert.match(validate(parse(write), lab).message, /read-only/);
+}
+assert.match(
+  run(parse("La"), lab, { ...probe, cells: [null] }).error,
+  /Cell 0 is empty/,
+);
+assert.match(
+  run(parse("La Sa"), lab, { ...probe, maxWrites: 0 }).error,
+  /write limit/,
+);
+assert.match(
+  run(parse("T T"), levels[53], levels[53].tests[0]).error,
+  /before TAKE/,
+);
+assert.match(run(parse("LA"), lab, lab.tests[0]).error, /Cell/);
+const ops = parse("IA La +a -a Ia Da LN Xa Sa");
+const trace = [start(lab, ops, probe)];
+for (const c of ops) trace.push(step(ops, probe, trace.at(-1)));
+assert.deepEqual(
+  trace.map((x) => x.hand),
+  [null, 1, 1, 2, 1, 2, 1, 3, 1, 1],
+);
+assert.equal(trace[8].ram["@1"], 3);
+assert.equal(trace[7].ram["@1"], 1);
+assert.equal(trace[9].ram["@1"], 1);
+assert.equal(trace[9].ram.A, 1);
+assert.equal(trace[9].writes, 4);
+assert.deepEqual(probe.cells, [6, 1, -2]);
+assert.ok(trace[9].done);
+console.log(
+  "Direct and indirect operands, bounds, write caps, snapshot isolation and online checks passed.",
+);
+
+// Exhaust every permutation up to six cells, including the two extremes,
+// and compare against an independent numeric oracle.
+let checks = 0;
+function permutations(a, k = 0) {
+  if (k === a.length) {
+    for (const i of [49, 51, 53]) {
+      const target = [...a].sort((x, y) => (i === 51 ? y - x : x - y));
+      const t = {
+        input: i === 53 ? a : [],
+        cells: i === 53 ? a.map(() => null) : a,
+        expected: [],
+        final: target,
+        online: i === 53,
+        maxWrites: i === 51 ? 2 * (a.length - 1) : undefined,
+      };
+      const result = run(parse(solutions[i]), levels[i], t);
+      assert.ok(result.done, JSON.stringify({ a, i, result }));
+      assert.deepEqual(
+        a.map((_, j) => result.ram["@" + j]),
+        target,
+      );
+      checks++;
+    }
+    return;
+  }
+  for (let i = k; i < a.length; i++) {
+    [a[i], a[k]] = [a[k], a[i]];
+    permutations(a, k + 1);
+    [a[i], a[k]] = [a[k], a[i]];
+  }
+}
+for (let n = 1; n <= 6; n++)
+  permutations(Array.from({ length: n }, (_, k) => k - 3));
+console.log(checks + " exhaustive sorting runs passed.");

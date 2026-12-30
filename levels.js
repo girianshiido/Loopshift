@@ -634,3 +634,202 @@ level(
   (n) => n.toString(2).split("").reverse().map(Number),
   "Divide by 2 using subtraction. Send the remainder and process the quotient until it vanishes.",
 );
+
+// Indexed programs operate on a rack, distinct from the scalar registers.
+// Each case supplies its own initial rack and optionally a required final rack.
+wings.push("Indexed memory", "Array sorting");
+const asc = (a) => [...a].sort((a, b) => a - b);
+function rack(name, goal, limit, ops, registers, example, make, hint) {
+  const i = levels.length;
+  const tests = [];
+  const add = (values) => {
+    const t = make([...values]);
+    if (!tests.some((v) => JSON.stringify(v) === JSON.stringify(t)))
+      tests.push(t);
+  };
+  add(example);
+  let seed = 497 + i;
+  const next = () => (seed = (seed * 16807) % 2147483647);
+  for (let n = 1; n <= 8; n++) {
+    const order = Array.from({ length: n }, (_, k) => k - 3);
+    add(order);
+    add(order.reverse());
+    add(Array(n).fill(0));
+    for (let k = 0; k < 6; k++)
+      add(Array.from({ length: n }, () => (next() % 23) - 11));
+  }
+  levels.push({
+    i,
+    wing: Math.floor(i / 6),
+    name,
+    goal,
+    limit,
+    ops: ops.split(" "),
+    indexed: true,
+    ram: { ...Object.fromEntries([...registers].map((k) => [k, 0])), N: null },
+    tests,
+    hint,
+    conditions: ["NEG", "ZERO", "POS"],
+    requires: [i === 42 ? 5 : i - 1],
+  });
+}
+const traverse = "LOAD STORE INC DEC ADD SUB IF JUMP",
+  exchange = traverse + " SWAP";
+rack(
+  "Look it up",
+  "For each index from IN, send the value at that index.",
+  7,
+  copy,
+  "A",
+  [8, 3, -2, 7],
+  (cells) => {
+    const input = [cells.length - 1, 0, Math.floor(cells.length / 2), 0];
+    return { input, cells, expected: input.map((i) => cells[i]) };
+  },
+  "STORE A saves an index. LOAD [A] reads that numbered cell. The first index is 0.",
+);
+rack(
+  "Patch panel",
+  "Apply each (index, value) pair to the rack.",
+  7,
+  "TAKE STORE JUMP",
+  "A",
+  [6, 1, 7, 3, 5],
+  (cells) => {
+    const last = cells.length - 1,
+      input = [last, 8, 0, -4, Math.floor(last / 2), 9, last, 2];
+    const final = cells.slice();
+    for (let j = 0; j < input.length; j += 2) final[input[j]] = input[j + 1];
+    return { input, cells, expected: [], final };
+  },
+  "Read the index into A. Take the next number and STORE [A]. A later patch can replace an earlier one.",
+);
+rack(
+  "Full scan",
+  "Send the rack from left to right.",
+  7,
+  "LOAD SEND INC SUB IF",
+  "A",
+  [9, -2, 0, 6, 3],
+  (cells) => ({ input: [], cells, expected: cells.slice() }),
+  "A starts at 0. INC A picks up the next index. SUB N tells you whether another cell exists.",
+);
+rack(
+  "Rewind",
+  "Send the rack from right to left.",
+  9,
+  "LOAD STORE SEND DEC IF",
+  "A",
+  [3, 5, 0, -1],
+  (cells) => ({ input: [], cells, expected: [...cells].reverse() }),
+  "Start at N and decrement before loading. Index 0 is valid. Test A after each SEND.",
+);
+rack(
+  "Histogram",
+  "Count how often each index occurs in IN.",
+  6,
+  "TAKE STORE INC JUMP",
+  "A",
+  [0, 2, 2, 3, 0, 2],
+  (values) => {
+    const n = values.length;
+    const input = values.map((x) => Math.abs(x) % n);
+    const cells = Array(n).fill(0),
+      final = [...cells];
+    for (const i of input) final[i]++;
+    return { input, cells, expected: [], final };
+  },
+  "Save the incoming index in A. INC [A] increments the selected counter, leaving A unchanged.",
+);
+rack(
+  "Mirror",
+  "Reverse the rack in place.",
+  15,
+  exchange,
+  "AB",
+  [8, -2, 4, 0, 7],
+  (cells) => ({ input: [], cells, expected: [], final: [...cells].reverse() }),
+  "Move inwards from both ends. LOAD [A], SWAP [B], STORE [A] exchanges two cells. Stop when the indices meet or cross.",
+);
+const inPlace = (cells, final) => ({ input: [], cells, expected: [], final });
+rack(
+  "One pass",
+  "Sweep left to right once. Swap adjacent values if out of order.",
+  17,
+  exchange,
+  "AB",
+  [5, 1, 8, 2, 6, 3],
+  (cells) => {
+    const out = cells.slice();
+    for (let k = 1; k < out.length; k++)
+      if (out[k - 1] > out[k]) [out[k - 1], out[k]] = [out[k], out[k - 1]];
+    return inPlace(cells, out);
+  },
+  "Advance B before comparing. If B reaches N, finish. Otherwise compare [A] and [B], then advance A.",
+);
+rack(
+  "Bubble sort",
+  "Sort the rack in ascending order in place.",
+  27,
+  exchange,
+  "ABC",
+  [4, -1, 6, 0, 3],
+  (cells) => inPlace(cells, asc(cells)),
+  "Build on One pass. The largest remaining number reaches the right edge on each sweep. Shrink that edge with C. Reset indices using LOAD C and SUB C.",
+);
+rack(
+  "Peak position",
+  "Send the first index holding the maximum.",
+  15,
+  traverse + " SEND",
+  "AB",
+  [4, 8, -2, 8, 3],
+  (cells) => ({
+    cells,
+    input: [],
+    expected: [cells.indexOf(Math.max(...cells))],
+  }),
+  "Keep the best index in B. Replace it only if [A] is strictly greater than [B].",
+);
+rack(
+  "Selection sort",
+  "Sort descending in place. Use at most 2(N − 1) writes.",
+  26,
+  exchange,
+  "ABC",
+  [3, 0, 8, -2, 4, 7],
+  (cells) => ({
+    ...inPlace(cells, asc(cells).reverse()),
+    maxWrites: 2 * (cells.length - 1),
+  }),
+  "For each position A, scan the suffix with C. Keep the index of its maximum in B. Exchange only if A and B differ. Only writes to numbered cells count.",
+);
+rack(
+  "Make room",
+  "Insert the last value into the sorted prefix.",
+  20,
+  exchange,
+  "AB",
+  [1, 3, 4, 7, 2],
+  (values) => {
+    const cells = [...asc(values.slice(0, -1)), values.at(-1)];
+    return inPlace(cells, asc(cells));
+  },
+  "Start at N − 1. Compare with the left neighbor and swap backwards until the number fits or reaches index 0.",
+);
+rack(
+  "Insertion sort",
+  "Keep the filled prefix sorted before each TAKE.",
+  23,
+  exchange + " TAKE",
+  "ABC",
+  [6, 3, 3, -2, 7, 1],
+  (input) => ({
+    input,
+    cells: Array(input.length).fill(null),
+    final: asc(input),
+    expected: [],
+    online: true,
+  }),
+  "Append the new value at A, then walk it backwards with C and B as in Make room. Only advance A once the prefix is sorted.",
+);
