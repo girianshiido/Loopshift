@@ -26,6 +26,22 @@ el("bubbles").innerHTML = [632, 702, 744, 798]
       .join(""),
   )
   .join("");
+// A spring-loaded dispenser keeps the top sample at paw height.
+function dispenser(x, values) {
+  positions.stack = [x, 638];
+  const layers = Math.min(4, values.length);
+  return `<g transform="translate(${x} 856)" data-table="stack" class="dispenser" aria-label="Sample stack">
+    <ellipse rx="101" ry="37" cy="27" fill="#7b4d27" opacity=".28"/>
+    <rect x="-89" y="-89" width="178" height="130" rx="26" fill="#22656e" stroke="#243842" stroke-width="6"/>
+    <rect x="-99" y="-100" width="198" height="68" rx="26" fill="#76d9d9" stroke="#27494f" stroke-width="6"/>
+    <rect x="-77" y="-89" width="154" height="45" rx="19" fill="#193540"/>
+    ${Array.from({ length: layers }, (_, i) => `<rect x="-52" y="${-61 - i * 9}" width="104" height="11" rx="4" fill="#ffd478" stroke="#89502e" stroke-width="3"/>`).join("")}
+    <path d="M-65 -43v-78 M65 -43v-78" stroke="#25444a" stroke-width="15" stroke-linecap="round"/>
+    <path d="M-65 -43v-78 M65 -43v-78" stroke="#a3eee3" stroke-width="7" stroke-linecap="round"/>
+    <path d="M-63 -10h42m-42 14h42m-42 14h42" stroke="#a3eee3" stroke-width="8" stroke-linecap="round"/>
+    <text x="30" y="23" text-anchor="middle" fill="#fff4cc" font-size="54">${values.length}</text>
+    <g class="sample">${chip(values.at(-1), 0, -118)}</g></g>`;
+}
 function bench(x, key, v) {
   positions[key] = [x, 638];
   return `<g transform="translate(${x} 856)" data-table="${key}" role="button" aria-label="Table ${key}">
@@ -113,11 +129,11 @@ function clearHands() {
 // Every pose is derived from the simulation clock so pausing freezes the gesture.
 function interact(s, next, op) {
   const table = next.place,
-    incoming = s.ram[table];
+    incoming = op === "POP" ? s.stack.at(-1) : s.ram[table];
   const swap = op === "SWAP",
-    deposit = swap || op === "STORE";
+    deposit = swap || op === "STORE" || op === "PUSH";
   const counter = op === "INC" || op === "DEC";
-  const pickup = swap || op === "LOAD" || counter;
+  const pickup = swap || op === "LOAD" || counter || op === "POP";
   const sample = el("benches").querySelector(
     '[data-table="' + table + '"] .sample',
   );
@@ -129,7 +145,7 @@ function interact(s, next, op) {
  </g>
  <g id="changed">${counter ? chip(next.ram[table], 0, 100) : ""}</g>
  <g id="placing">${deposit ? chip(s.hand, 0, 0) : ""}</g>
- <g id="lifting">${chip(counter ? next.hand : op === "STORE" ? null : incoming, 0, 0)}</g>
+ <g id="lifting">${chip(counter ? next.hand : deposit && !swap ? null : incoming, 0, 0)}</g>
  <ellipse id="paw" rx="15" ry="13" fill="#ffb897" stroke="#573724" stroke-width="4"/>`;
   const arm = el("armMotion").children;
   return (u) => {
@@ -152,6 +168,7 @@ function interact(s, next, op) {
     transform(el("paw"), `translate(${px} ${py})`);
     el("pulse").style.opacity = flash;
     el("pulse").setAttribute("rx", 54 + 32 * touch);
+    if (op === "POP") sample.style.opacity = 1 - phase(u, 0.42, 0.55);
     if (deposit || counter) sample.style.opacity = swap ? 0 : 1 - touch;
     if (counter) el("changed").style.opacity = touch;
     // STORE leaves a copy in Milo's paws. SWAP takes two separate arcs.
@@ -163,7 +180,7 @@ function interact(s, next, op) {
         `translate(${handX * (1 - t) + f * 44 * Math.sin(Math.PI * t)} ${-66 + 166 * t - 24 * Math.sin(Math.PI * t) - bounce}) rotate(${f * 12 * Math.sin(Math.PI * t)}) scale(${0.92 + 0.08 * t})`,
       );
     }
-    if (op !== "STORE") {
+    if (!deposit || swap) {
       const t = phase(u, swap ? 0.16 : 0.48, 0.96);
       const arc = Math.sin(t * Math.PI);
       const x = handX * t - (swap ? 92 : 28) * f * arc;
@@ -176,7 +193,7 @@ function interact(s, next, op) {
         : phase(u, 0.42, 0.55) * (pickup ? 1 : 1 - phase(u, 0.78, 0.96));
     }
     const held = el("held");
-    if (swap) held.style.opacity = 0;
+    if (swap || op === "PUSH") held.style.opacity = 0;
     else if (pickup) held.style.opacity = 1 - phase(u, 0.05, 0.35);
     else if (!deposit && u > 0.82) {
       held.innerHTML = chip(next.hand, 0, 0);
@@ -195,13 +212,16 @@ export function display(s, input, reset = false) {
   else if (s.place === "out") facing = 1;
   current = s.place;
   const entries = Object.entries(s.ram);
+  if (s.hasStack) entries.unshift(["stack", s.stack]);
   if (ram !== s.ram) {
     ram = s.ram;
     el("benches").innerHTML = s.ram.N
       ? rack(s.ram)
       : entries
           .map(([key, v], i) =>
-            bench(724 + 235 * (i - (entries.length - 1) / 2), key, v),
+            key === "stack"
+              ? dispenser(724 - (235 * (entries.length - 1)) / 2, v)
+              : bench(724 + 235 * (i - (entries.length - 1) / 2), key, v),
           )
           .join("");
   }
@@ -217,8 +237,8 @@ export function travel(s, next, line) {
   if (tx !== x) facing = Math.sign(tx - x);
   const atTable =
     (!s.ram.N || line.indirect) &&
-    Object.hasOwn(s.ram, next.place) &&
-    !["IF", "JUMP", "REPEAT"].includes(op) &&
+    (Object.hasOwn(s.ram, next.place) || next.place === "stack") &&
+    !["IF", "JUMP", "REPEAT", "CALL", "RET"].includes(op) &&
     !matchMedia("(prefers-reduced-motion: reduce)").matches;
   let gesture;
   const walk = distance * 1.25,
@@ -226,7 +246,7 @@ export function travel(s, next, line) {
       ? op === "SWAP"
         ? 810
         : 680
-      : ["JUMP", "REPEAT", "IF"].includes(op)
+      : ["JUMP", "REPEAT", "IF", "CALL", "RET"].includes(op)
         ? 260
         : s.ram.N && !["TAKE", "SEND"].includes(op)
           ? 290

@@ -1,6 +1,6 @@
-import { targets } from "./targets.js?v=0.3.0";
-import { grid, erase, put, size } from "./slots.js?v=0.3.0";
-import { levels, wings } from "./levels.js?v=0.3.0";
+import { targets } from "./targets.js?v=0.4.0";
+import { grid, erase, put, size } from "./slots.js?v=0.4.0";
+import { levels, wings, readTree } from "./levels.js?v=0.4.0";
 import {
   start,
   step,
@@ -9,9 +9,9 @@ import {
   branches,
   memory,
   writable,
-} from "./engine.js?v=0.3.0";
-import { icon, help } from "./icons.js?v=0.3.0";
-import { display, travel } from "./scene.js?v=0.3.0";
+} from "./engine.js?v=0.4.0";
+import { icon, help } from "./icons.js?v=0.4.0";
+import { display, travel } from "./scene.js?v=0.4.0";
 const $ = (id) => document.getElementById(id);
 const dialog = document.querySelector("dialog"),
   article = document.querySelector("article");
@@ -76,18 +76,21 @@ function openLevel(i) {
 const colors = ["#73e6c0", "#ffbc80", "#b8a1fa", "#88c9fc", "#ff94ad"];
 function block(c, palette = false) {
   const { op, target } = c;
-  const color =
-    colors[
-      op === "TAKE"
-        ? 0
-        : op === "SEND"
-          ? 1
-          : branches.includes(op)
-            ? 2
-            : ["ADD", "SUB", "INC", "DEC"].includes(op)
-              ? 4
-              : 3
-    ];
+  const color = ["PUSH", "POP"].includes(op)
+    ? "#78dfe4"
+    : ["CALL", "RET"].includes(op)
+      ? "#e9abf8"
+      : colors[
+          op === "TAKE"
+            ? 0
+            : op === "SEND"
+              ? 1
+              : branches.includes(op)
+                ? 2
+                : ["ADD", "SUB", "INC", "DEC"].includes(op)
+                  ? 4
+                  : 3
+        ];
   const arg = (kind, text) =>
     '<span class="arg" data-arg="' + kind + '">' + text + "</span>";
   let args = "";
@@ -141,11 +144,34 @@ function visible(i) {
 }
 function registers(active) {
   const box = $("registers");
-  box.hidden = !l.indexed;
+  const procedures = l.ops.includes("CALL");
+  box.hidden = !l.indexed && !s.hasStack && !procedures;
   $("lab").classList.toggle("indexed", !!l.indexed);
+  $("lab").classList.toggle("stackLab", s.hasStack || procedures);
   $("input").parentElement.hidden = !test.input.length;
   $("outLabel").textContent = test.final ? "GOAL" : "OUT";
-  if (!l.indexed) return;
+  if (!l.indexed) {
+    box.classList.remove("selecting");
+    if (box.hidden) return;
+    const strip = (label, values, desc) => {
+      const tiles = values.map((v) => `<span>${v}</span>`).join("");
+      return `<div class="strip ${label.toLowerCase()}" title="${desc}"><b>${label}</b><div>${tiles || "–"}</div></div>`;
+    };
+    box.innerHTML =
+      (s.hasStack ? strip("Stack", s.stack, "Top on the right") : "") +
+      (procedures
+        ? strip(
+            "Return",
+            s.frames.map((f) =>
+              f.resume >= code.length ? "End" : pad(f.resume + 1),
+            ),
+            "Next return on the right",
+          )
+        : "");
+    for (const track of box.querySelectorAll(".strip > div"))
+      track.scrollLeft = track.scrollWidth;
+    return;
+  }
   const choosing = pending?.kind === "table",
     op = code[active]?.op;
   const accessing = motion ? code[s.pc] : code[s.last];
@@ -197,6 +223,7 @@ function update() {
               : -1;
   for (const [i, row] of Array.from($("lines").children).entries()) {
     row.classList.toggle("active", i === active);
+    row.classList.toggle("resumeAt", s.frames.at(-1)?.resume === i);
     row.classList.toggle("invalid", i === active && !!(fault >= 0 || s.error));
   }
   if (active >= 0) visible(active);
@@ -204,6 +231,14 @@ function update() {
   $("play").innerHTML =
     icon(playing ? "pause" : "play") +
     (playing ? "Pause" : s.steps && !s.done && !s.error ? "Resume" : "Run");
+  $("over").hidden = !l.ops.includes("CALL");
+  $("over").disabled = !!(
+    playing ||
+    pending ||
+    s.done ||
+    s.error ||
+    code[s.pc]?.op !== "CALL"
+  );
   $("speed").textContent = data.speed + "×";
   $("back").disabled = !timeline.length && !motion;
   $("stop").disabled = !s.steps && !motion && !s.error && !msg && !pending;
@@ -355,7 +390,12 @@ function choose(i, kind) {
 }
 $("world").onclick = (e) => {
   const table = e.target.closest("[data-table]")?.dataset.table;
-  if (!l.indexed && table && pending?.kind === "table")
+  if (
+    !l.indexed &&
+    table &&
+    Object.hasOwn(l.ram, table) &&
+    pending?.kind === "table"
+  )
     change(pending.i, { table });
 };
 function check() {
@@ -404,16 +444,25 @@ function scores() {
   );
 }
 $("size").onclick = scores;
+// Even an instant failure can be inspected one instruction at a time.
+// Retain a trace for just the displayed case, never the entire test suite.
+function traceCase(t) {
+  test = t;
+  timeline = [];
+  s = start(l, code, test);
+  do {
+    timeline.push(s);
+    s = step(code, test, s);
+  } while (!s.done && !s.error);
+  display(s, test.input);
+}
 function conclude() {
   pause();
   let cost = 0;
   for (const t of l.tests) {
     const result = run(code, l, t);
     if (result.error) {
-      test = t;
-      s = result;
-      timeline = [];
-      display(s, test.input);
+      traceCase(t);
       update();
       return;
     }
@@ -480,6 +529,23 @@ function advance() {
   render();
   commit(motion?.next ?? step(code, test, s));
 }
+function stepOver() {
+  if ($("over").disabled || !check()) return;
+  const depth = s.frames.length;
+  motion = null;
+  let next = step(code, test, s);
+  while (
+    !next.done &&
+    !next.error &&
+    next.frames.length > depth &&
+    !breaks.has(next.pc)
+  ) {
+    timeline.push(s);
+    s = next;
+    next = step(code, test, s);
+  }
+  commit(next);
+}
 function back() {
   pause();
   if (!motion && timeline.length) s = timeline.pop();
@@ -492,8 +558,7 @@ function back() {
 function instant() {
   reset();
   if (!check()) return;
-  s = run(code, l, test);
-  display(s, test.input);
+  traceCase(test);
   if (s.done) conclude();
   else update();
 }
@@ -507,7 +572,7 @@ function popup(html, atlas = false) {
 }
 function map() {
   popup(
-    "<small>Loopshift  ·  v0.3.0</small><h2>Mission map · " +
+    "<small>Loopshift  ·  v0.4.0</small><h2>Mission map · " +
       Object.keys(data.solved).length +
       " / " +
       levels.length +
@@ -548,10 +613,36 @@ for (const id of [
   "step",
   "back",
   "test",
+  "over",
   "guide",
 ])
   $(id).innerHTML = icon(id);
 $("map").onclick = map;
+function treeHint() {
+  const edges = [],
+    nodes = [];
+  let leaves = 0,
+    bottom = 0;
+  function draw(node, depth) {
+    const y = 20 + depth * 44;
+    bottom = Math.max(y, bottom);
+    const children = node.children?.map((child) => draw(child, depth + 1));
+    const x = children
+      ? (children[0].x + children[1].x) / 2
+      : 20 + 40 * leaves++;
+    for (const child of children || [])
+      edges.push(`<path d="M${x} ${y} L${child.x} ${child.y}" />`);
+    const fill =
+      node.index === s.read ? "#ffcc82" : children ? "#c9afff" : "#86e1c4";
+    nodes.push(
+      `<g transform="translate(${x} ${y})"><circle r="15" fill="${fill}"/><text y="5" text-anchor="middle" fill="#13283c">${node.value}</text></g>`,
+    );
+    return { x, y };
+  }
+  draw(readTree(test.input), 0);
+  const w = Math.max(leaves * 40, 40);
+  return `<svg class="treeHint" role="img" aria-label="Prefix tree. Gold marks the next input." viewBox="0 0 ${w} ${bottom + 20}" style="max-width:${w}px"><g stroke="#6688a1" stroke-width="2">${edges.join("")}</g>${nodes.join("")}</svg>`;
+}
 $("hint").onclick = () =>
   popup(
     "<small>Lab note " +
@@ -560,13 +651,24 @@ $("hint").onclick = () =>
       l.name +
       "</h2><p>" +
       l.hint +
-      "</p>",
+      "</p>" +
+      (l.tree ? treeHint() : ""),
   );
 $("guide").onclick = () =>
   popup(
     (l.indexed
       ? "<small>Field guide</small><h2>Indexed memory</h2><p>The numbered cells form a rack. N is the length. Indices run from 0 to N − 1.</p><p><b>LOAD A</b> reads the register. If A holds 2, <b>LOAD [A]</b> reads cell 2 and <b>STORE [A]</b> writes to cell 2. Brackets work with every memory block.</p><p>GOAL shows the required final rack. Green cells already match. OUT means send the results instead.</p>"
       : "<small>Loopshift · Field guide</small><h2>Milo’s first shift</h2><p>The lab robots are on strike. Program Milo to handle each batch.</p><p>Drag to any row, or tap a blank row and then a block. Jumps can target empty rows. Execution skips gaps for free. Choose a table or a line when prompted. Tap a parameter to change it. On touchscreens, swipe to scroll or hold briefly before moving a line. Drag a line out to delete it.</p><p>IN shows the queue. Dashed OUT slots show the target. Solve every batch with the same code.</p>") +
+      (s.hasStack
+        ? "<p><b>Stack</b> · The rightmost sample comes off first. Leave the stack empty when you finish. " +
+          (l.conditions.includes("EMPTY")
+            ? "IF EMPTY checks the stack even with empty paws. "
+            : "") +
+          "The stack holds 64 samples.</p>"
+        : "") +
+      (l.ops.includes("CALL")
+        ? "<p><b>Procedures</b> · CALL saves the next line on a separate return stack. RET goes back there. Tables and samples are shared. Finish every call with RET. Use TAKE on empty IN in the main program to stop before the routine.</p><p>At a CALL, use ↷ or Shift + F10 to run to its return or the next breakpoint. For recursion, call the same entry again, up to 64 calls deep.</p>"
+        : "") +
       "<p>Tap an occupied line number to pause before it. Tap again to remove the breakpoint.</p>" +
       l.ops
         .map((op) => "<p><b>" + op + "</b> · " + help[op] + "</p>")
@@ -582,6 +684,7 @@ $("redo").onclick = () => undo(true);
 $("play").onclick = play;
 $("back").onclick = back;
 $("step").onclick = advance;
+$("over").onclick = stepOver;
 $("test").onclick = instant;
 $("stop").onclick = () => reset();
 $("speed").onclick = () => {
@@ -804,7 +907,8 @@ document.addEventListener("keydown", (e) => {
     if (!e.repeat) play();
   } else if (k === "f10") {
     e.preventDefault();
-    advance();
+    if (e.shiftKey && !$("over").hidden && !$("over").disabled) stepOver();
+    else advance();
   } else if (ctrl && k === "z") {
     e.preventDefault();
     undo(e.shiftKey);

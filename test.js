@@ -60,8 +60,25 @@ const solutions = [
   "LA SB SC IC -N Z14 Lc -b P11 J4 LC SB J4 LB -A Z20 La Xb Sa IA -N N1",
   "LN SA DA Z17 LA SB DB La -b N12 J17 La Xb Sa DA P5 LA",
   "T Sa LA SC Z18 LC SB DB Lc -b N13 J18 Lc Xb Sc DC P6 IA J1",
+  "T U T U T O V O V O J1",
+  "T Z5 U J1 E1 V O J5",
+  "T Z9 F6 U J1 E1 V J1 E1 V O J9",
+  "T Z12 F6 U J1 V SA V -A U J1 V O J1",
+  "T Z9 N6 U J1 E12 V J1 E17 V J15 T Z15 J12 LA J18 LB O E1 V J19",
+  "T Z19 SA E14 V SB -A P10 J4 LB U LB J15 LC O LA U J1 E1 V J19",
+  "T C9 SC T C9 +C O J1 N11 Q SB LA -B Q",
+  "T C9 SC T C9 +C O J1 SB T -B C14 Q N16 Q SB LA -B Q",
+  "T SA C5 T Z10 DA C5 IA O Q",
+  "C3 T T Z12 SA U LA O C3 V O Q",
+  "C4 O T T F7 Q C4 U C4 SA V -A Q",
+  "C4 O T T Z17 C4 U C4 SA V SB -A P16 IA Q IB Q",
 ];
 const names = {
+  U: "PUSH",
+  V: "POP",
+  C: "CALL",
+  Q: "RET",
+  E: "IF",
   T: "TAKE",
   O: "SEND",
   J: "JUMP",
@@ -84,7 +101,7 @@ function parse(str) {
     id: i + 1,
     table: a?.toUpperCase(),
     indirect: /^[abc]$/.test(a),
-    cond: { P: "POS", Z: "ZERO", F: "LETTER", N: "NEG" }[k],
+    cond: { P: "POS", Z: "ZERO", F: "LETTER", N: "NEG", E: "EMPTY" }[k],
     n: Number(a),
     target: Number(k === "R" ? rest.join("") : a + rest.join("")),
   }));
@@ -271,3 +288,73 @@ function permutations(a, k = 0) {
 for (let n = 1; n <= 6; n++)
   permutations(Array.from({ length: n }, (_, k) => k - 3));
 console.log(checks + " exhaustive sorting runs passed.");
+
+// Control-flow boundaries must remain observable while stepping backwards.
+const sandbox = {
+  limit: 32,
+  ram: { A: 0 },
+  ops: [...new Set(Object.values(names))],
+  conditions: ["POS", "ZERO", "NEG", "EMPTY", "LETTER"],
+};
+const empty = { input: [], expected: [] };
+function problem(program, message, batch = empty) {
+  const result = run(parse(program), sandbox, batch);
+  assert.match(result.error, message, program);
+  assert.equal(result.done, false);
+}
+problem("Q", /without CALL/);
+problem("V", /Stack empty/);
+problem("U", /empty/);
+problem("T U", /Empty the stack/, { input: [0], expected: [] });
+problem("C2 IA", /Missing RET/);
+problem("C2 T", /Missing RET/);
+problem("C1", /depth 64/);
+problem("IA U J1", /Stack full/);
+problem("IA", /Use CALL/, { ...empty, calls: "required" });
+problem("C3 T Q", /second routine/, { ...empty, calls: "nested" });
+problem("C3 T Q", /recursively/, { ...empty, calls: "recursive" });
+assert.ok(validate(parse("C33"), sandbox));
+assert.ok(validate(parse("U"), levels[0]));
+assert.ok(validate(parse("E1"), levels[5]));
+assert.ok(run(parse("E3 V IA"), sandbox, empty).done);
+assert.ok(run(parse("T U V O"), sandbox, { input: [0], expected: [0] }).done);
+// Nested counted blocks must keep independent counters across CALLs.
+const nested = parse("C5 R31 T Q IA O R25 Q");
+const six = run(nested, sandbox, { input: [], expected: [1, 2, 3, 4, 5, 6] });
+assert.ok(six.done, six.error);
+assert.deepEqual(six.loops, {});
+assert.deepEqual(six.frames, []);
+// CALL and RET both skip unoccupied addresses.
+const holes = grid([], 9);
+holes[0] = { id: 1, op: "CALL", target: 6 };
+holes[2] = { id: 3, op: "SEND" };
+holes[3] = { id: 4, op: "TAKE" };
+holes[6] = { id: 7, op: "INC", table: "A" };
+holes[8] = { id: 9, op: "RET" };
+const onCall = step(holes, empty, start(sandbox, holes));
+assert.equal(onCall.pc, 6);
+assert.equal(onCall.frames[0].resume, 2);
+assert.ok(run(holes, sandbox, { input: [], expected: [1] }).done);
+const last = levels.at(-1),
+  expression = last.tests[0],
+  procedure = parse(solutions.at(-1));
+const snapshots = [start(last, procedure, expression)];
+while (!snapshots.at(-1).done && !snapshots.at(-1).error)
+  snapshots.push(step(procedure, expression, snapshots.at(-1)));
+assert.ok(snapshots.at(-1).done);
+assert.equal(Math.max(...snapshots.map((x) => x.frames.length)), 4);
+assert.ok(snapshots.some((x) => x.stack.length === 2));
+assert.deepEqual(snapshots[0].stack, []);
+assert.deepEqual(snapshots[0].frames, []);
+for (let k = 1; k < snapshots.length; k++)
+  assert.deepEqual(step(procedure, expression, snapshots[k - 1]), snapshots[k]);
+for (const l of levels) {
+  assert.ok(l.requires.every((i) => i < l.i));
+  assert.ok(l.tests.length);
+}
+assert.deepEqual(levels[54].requires, [5]);
+assert.deepEqual(levels[60].requires, [55]);
+assert.equal(levels[58].tests.length, 511);
+console.log(
+  "Stack bounds, return addresses, nested loops, recursion, rewind and progression passed.",
+);

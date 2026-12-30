@@ -833,3 +833,308 @@ rack(
   }),
   "Append the new value at A, then walk it backwards with C and B as in Make room. Only advance A once the prefix is sorted.",
 );
+
+// Both branches share a last-in, first-out stack. Procedures have a separate
+// return stack. Test generators describe results independently of the VM.
+wings.push("Stacks", "Procedures");
+function challenge(
+  name,
+  goal,
+  limit,
+  ops,
+  ram,
+  conditions,
+  hint,
+  batches,
+  oracle,
+  callRule = () => "required",
+) {
+  const i = levels.length;
+  const seen = new Set();
+  const tests = [];
+  for (const input of batches) {
+    const key = JSON.stringify(input);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const t = { input, expected: oracle(input) };
+    if (ops.includes("CALL")) t.calls = callRule(input);
+    tests.push(t);
+  }
+  levels.push({
+    i,
+    wing: Math.floor(i / 6),
+    name,
+    goal,
+    limit,
+    ops: ops.split(" "),
+    ram,
+    conditions,
+    hint,
+    tests,
+    requires: [i === 54 ? 5 : i === 60 ? 55 : i - 1],
+  });
+}
+function streams(sample, pool, group = 1, end = []) {
+  let seed = 1931 + levels.length;
+  const next = () => (seed = (seed * 16807) % 2147483647);
+  const tests = [sample];
+  for (let k = 0; k < 64; k++) {
+    const length = group * (1 + (k % (group > 1 ? 4 : 12)));
+    tests.push([
+      ...Array.from({ length }, () => pool[next() % pool.length]),
+      ...end,
+    ]);
+  }
+  return tests;
+}
+const stackOps = "TAKE PUSH POP SEND JUMP";
+challenge(
+  "Last in, first out",
+  "Reverse each triple using the stack.",
+  12,
+  stackOps,
+  {},
+  [],
+  "PUSH moves the held sample onto the stack. POP takes the newest one back. Send the third item straight away.",
+  streams(["M", "I", "L", 3, 5, 8], mixed, 3),
+  (xs) => xs.map((_, i) => xs[i + 2 - 2 * (i % 3)]),
+);
+challenge(
+  "Return to sender",
+  "Reverse each group ending in 0. Skip the zeros.",
+  10,
+  stackOps + " IF",
+  {},
+  ["ZERO", "EMPTY"],
+  "Push until you see 0, then pop and send until IF EMPTY jumps back to TAKE. Tap ZERO to change it to EMPTY.",
+  [
+    [3, 8, 2, 0, 5, 1, 0],
+    [0],
+    [0, 1, 0, 0],
+    ...streams([9, 0], [...pos, 0, 0, 0, -2], 1, [0]),
+  ],
+  (xs) => {
+    const result = [];
+    let start = 0;
+    xs.forEach((v, i) => {
+      if (!v) {
+        result.push(...xs.slice(start, i).reverse());
+        start = i + 1;
+      }
+    });
+    return result;
+  },
+);
+challenge(
+  "Undo log",
+  "X undoes one entry. At 0, send the rest newest first.",
+  15,
+  stackOps + " IF",
+  {},
+  ["ZERO", "LETTER", "EMPTY"],
+  "An X means POP and discard. Guard that POP with IF EMPTY. The final zero starts the output loop.",
+  [
+    ...streams([4, 8, "X", 2, 7, "X", 0], [1, 2, 7, 9, "X", "X", "X"], 1, [0]),
+    ["X", 0],
+    [4, "X", "X", 9, 0],
+  ],
+  (xs) => {
+    const kept = [];
+    for (const x of xs)
+      if (x === "X") kept.pop();
+      else if (x) kept.push(x);
+    return kept.reverse();
+  },
+);
+function treeTests(prefix) {
+  let seed = 5731;
+  const next = () => (seed = (seed * 16807) % 2147483647);
+  const trees = [
+    7,
+    [3, 8],
+    [
+      [7, 2],
+      [4, 1],
+    ],
+    [1, [2, [3, [4, 5]]]],
+    [[[9, 1], 2], 4],
+  ];
+  function build(n) {
+    if (n === 1) return (next() % 9) + 1;
+    const k = 1 + (next() % (n - 1));
+    return [build(k), build(n - k)];
+  }
+  for (let i = 0; i < 80; i++) trees.push(build(2 + (i % 10)));
+  function encode(t) {
+    if (!Array.isArray(t)) return [prefix === "Y" ? 0 : t];
+    const children = [...encode(t[0]), ...encode(t[1])];
+    return prefix ? [prefix, ...children] : [...children, "D"];
+  }
+  return trees.map((t) => (prefix ? encode(t) : [...encode(t), 0]));
+}
+challenge(
+  "Postfix",
+  "D replaces the top pair a, b with a − b. Send the result at 0.",
+  15,
+  stackOps + " IF STORE SUB",
+  A,
+  ["ZERO", "LETTER"],
+  "D consumes two values. POP the right operand into A, then POP the left operand. Push their difference.",
+  [[9, 4, 2, "D", "D", 0], ...treeTests("")],
+  (xs) => {
+    const values = [];
+    for (const x of xs) {
+      if (x === "D") {
+        const b = values.pop();
+        values.push(values.pop() - b);
+      } else if (x) values.push(x);
+    }
+    return values;
+  },
+);
+challenge(
+  "Balanced",
+  "1 opens, −1 closes, 0 ends. Send 1 if balanced, else 0.",
+  22,
+  stackOps + " IF LOAD",
+  { A: 0, B: 1 },
+  ["NEG", "ZERO", "EMPTY"],
+  "A closing token must have an opener. After an unmatched close, consume the rest up to 0. Otherwise check the stack at the end and drain any leftovers.",
+  [
+    [1, 1, -1, 1, -1, -1, 0],
+    [0],
+    ...range(8).flatMap((n) =>
+      Array.from({ length: 2 ** n }, (_, k) => [
+        ...range(n).map((j) => (k & (1 << (j - 1)) ? 1 : -1)),
+        0,
+      ]),
+    ),
+  ],
+  (xs) => {
+    let depth = 0;
+    for (const x of xs) if ((depth += x) < 0) return [0];
+    return [Number(depth === 0)];
+  },
+);
+challenge(
+  "Skyline",
+  "Send the nearest taller height on the left, or 0. End at 0.",
+  26,
+  stackOps + " IF STORE LOAD SUB",
+  { ...B, C: 0 },
+  ["ZERO", "EMPTY", "POS"],
+  "Keep a decreasing stack. Discard heights no taller than the new one. Restore the first taller height before pushing the current one. Drain at 0.",
+  [
+    [6, 2, 5, 5, 1, 7, 0],
+    [1, 2, 3, 4, 0],
+    [5, 4, 3, 2, 1, 0],
+    [2, 2, 2, 0],
+    ...streams([1, 0], pos, 1, [0]),
+  ],
+  (xs) =>
+    xs.slice(0, -1).map(
+      (x, i) =>
+        xs
+          .slice(0, i)
+          .reverse()
+          .find((y) => y > x) ?? 0,
+    ),
+);
+const routine = "TAKE CALL RET SEND JUMP IF STORE LOAD SUB ADD";
+challenge(
+  "Shared routine",
+  "Use CALL to send |a| + |b| for each pair.",
+  15,
+  routine,
+  { A: 0, B: null, C: null },
+  ["NEG", "ZERO", "POS"],
+  "CALL the same absolute-value routine after each TAKE. Keep the first result on C. RET resumes after CALL. A starts at zero.",
+  streams([-2, 5, 3, -4], nums, 2),
+  (xs) =>
+    xs.flatMap((x, i) => (i % 2 ? [Math.abs(xs[i - 1]) + Math.abs(x)] : [])),
+);
+challenge(
+  "City blocks",
+  "Use nested calls to send |a − b| + |c − d| per quadruple.",
+  20,
+  routine,
+  { A: 0, B: null, C: null },
+  ["NEG", "ZERO", "POS"],
+  "Take the first number before CALL. Have the distance routine take the second number, subtract, then CALL your absolute-value routine. Keep the first distance on C.",
+  streams([2, 5, 7, 1], nums, 4),
+  (xs) =>
+    xs.flatMap((x, i) =>
+      i % 4 === 3
+        ? [Math.abs(xs[i - 3] - xs[i - 2]) + Math.abs(xs[i - 1] - x)]
+        : [],
+    ),
+  () => "nested",
+);
+challenge(
+  "Unwind",
+  "Recursively count down from n. Send 1 to n on the way back.",
+  13,
+  "TAKE CALL RET IF DEC INC SEND STORE LOAD",
+  A,
+  ["ZERO"],
+  "Store n in A. In the routine, return immediately at zero. Otherwise DEC A, call the routine again, then INC A and SEND. A final TAKE on empty IN ends the main program.",
+  [[4], [0], ...range(16).map((n) => [n])],
+  ([n]) => range(n),
+  ([n]) => (n > 0 ? "recursive" : "required"),
+);
+challenge(
+  "Echo chamber",
+  "Echo up to 0, then echo in reverse. Skip 0. Use recursion.",
+  13,
+  "TAKE CALL RET IF PUSH POP SEND STORE LOAD",
+  A,
+  ["ZERO"],
+  "Return at 0. STORE A before PUSH, then LOAD A to send the copy. Call the reader again before popping and sending the original.",
+  [[3, 7, 2, 0], [0], ...streams([9, 0], [...pos, -2, -4], 1, [0])],
+  (xs) => [...xs.slice(0, -1), ...xs.slice(0, -1).reverse()],
+  (xs) => (xs.length > 1 ? "recursive" : "required"),
+);
+// Read valid prefix trees once in preorder. The hint and result use the
+// same association of operators to children, with no answer in the hint.
+export function readTree(input) {
+  let i = 0;
+  function read() {
+    const node = { index: i, value: input[i++] };
+    if (node.value === "Y" || node.value === "D")
+      node.children = [read(), read()];
+    return node;
+  }
+  return read();
+}
+function decodeTree(input, combine) {
+  function evaluate(node) {
+    return node.children ? combine(...node.children.map(evaluate)) : node.value;
+  }
+  return [evaluate(readTree(input))];
+}
+challenge(
+  "Prefix",
+  "Evaluate recursively. D a b means a − b.",
+  14,
+  "TAKE CALL RET IF PUSH POP SEND STORE SUB",
+  A,
+  ["LETTER"],
+  "Read one token per call. Return a number directly. For D, evaluate the left child and PUSH it. Evaluate the right child into A, then POP and subtract.",
+  [["D", 9, "D", 4, 2], ...treeTests("D")],
+  (xs) => decodeTree(xs, (a, b) => a - b),
+  ([x]) => (x === "D" ? "recursive" : "required"),
+);
+challenge(
+  "Tree height",
+  "Find the height recursively. 0 is a leaf. Y joins two trees.",
+  22,
+  "TAKE CALL RET IF PUSH POP SEND STORE LOAD SUB INC",
+  B,
+  ["ZERO", "POS", "NEG"],
+  "Return zero for a leaf. Y is followed by the left tree and then the right tree. Save the left height on the stack during the right call. Return one plus the larger height.",
+  [["Y", 0, "Y", "Y", 0, 0, 0], ...treeTests("Y")],
+  (xs) => decodeTree(xs, (a, b) => 1 + Math.max(a, b)),
+  ([x]) => (x === "Y" ? "recursive" : "required"),
+);
+
+for (const l of levels.slice(-2)) l.tree = true;

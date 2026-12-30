@@ -15,6 +15,7 @@ export type Case = {
   final?: Value[];
   maxWrites?: number;
   online?: boolean;
+  calls?: "required" | "nested" | "recursive";
 };
 export type Rules = {
   ram: Record<string, Value | null>;
@@ -28,7 +29,7 @@ const writes = ["STORE", "SWAP", "INC", "DEC"];
 export function writable(op: string) {
   return writes.includes(op);
 }
-export const branches = ["JUMP", "IF", "REPEAT"];
+export const branches = ["JUMP", "IF", "REPEAT", "CALL"];
 export function validate(code: Line[], level: Rules) {
   if (!code.some((c) => c.op))
     return { line: 0, message: "Add an instruction first." };
@@ -79,6 +80,16 @@ export function start(level: Rules, code: Line[] = [], test?: Case) {
     hand: null as Value | null,
     ram,
     writes: 0,
+    hasStack: level.ops.includes("PUSH"),
+    stack: [] as Value[],
+    frames: [] as {
+      resume: number;
+      entry: number;
+      loops: Record<number, number>;
+    }[],
+    called: false,
+    nested: false,
+    recursed: false,
     loops: {} as Record<number, number>,
     error: "",
     done: false,
@@ -115,6 +126,13 @@ export function step(code: Line[], test: Case, prev: State): State {
     return s;
   };
   function finish() {
+    if (s.frames.length) return fail("Missing RET before the end.");
+    if (s.stack.length) return fail("Empty the stack before finishing.");
+    if (test.calls && !s.called) return fail("Use CALL and RET.");
+    if (test.calls === "nested" && !s.nested)
+      return fail("Call a second routine from the first.");
+    if (test.calls === "recursive" && !s.recursed)
+      return fail("Call the same routine recursively.");
     if (s.read !== input.length) return fail("Samples left at IN.");
     if (s.out.length < expected.length)
       return fail("Missing output · expected " + expected[s.out.length] + ".");
@@ -146,7 +164,19 @@ export function step(code: Line[], test: Case, prev: State): State {
     h = s.hand;
   const dest = code.findIndex((x) => x.id === c.target);
   if (
-    !["TAKE", "LOAD", "INC", "DEC", "JUMP", "REPEAT", "SWAP"].includes(op) &&
+    ![
+      "TAKE",
+      "LOAD",
+      "INC",
+      "DEC",
+      "JUMP",
+      "REPEAT",
+      "SWAP",
+      "POP",
+      "CALL",
+      "RET",
+    ].includes(op) &&
+    !(op === "IF" && cond === "EMPTY") &&
     h === null
   )
     return fail("Milo’s paws are empty.");
@@ -217,18 +247,56 @@ export function step(code: Line[], test: Case, prev: State): State {
     case "DEC":
       s.hand = s.ram[t] = Number(a) + (op === "INC" ? 1 : -1);
       break;
+    case "PUSH":
+      if (s.stack.length >= 64) return fail("Stack full (64 samples).");
+      s.stack = [...s.stack, h!];
+      s.hand = null;
+      s.place = "stack";
+      break;
+    case "POP":
+      if (!s.stack.length) return fail("Stack empty. Check IF EMPTY.");
+      s.hand = s.stack.at(-1)!;
+      s.stack = s.stack.slice(0, -1);
+      s.place = "stack";
+      break;
+    case "CALL": {
+      if (s.frames.length >= 64)
+        return fail("Call depth 64. Check the base case.");
+      const entry = executable(code, dest);
+      s.called = true;
+      s.nested ||= s.frames.some((f) => f.entry !== entry);
+      s.recursed ||= s.frames.some((f) => f.entry === entry);
+      // A subroutine has private REPEAT counters, even during recursion.
+      s.frames = [
+        ...s.frames,
+        { resume: executable(code, s.pc), entry, loops: s.loops },
+      ];
+      s.loops = {};
+      s.pc = entry;
+      break;
+    }
+    case "RET": {
+      const frame = s.frames.at(-1);
+      if (!frame) return fail("RET without CALL.");
+      s.frames = s.frames.slice(0, -1);
+      s.loops = { ...frame.loops };
+      s.pc = frame.resume;
+      break;
+    }
     case "JUMP":
       s.pc = dest;
       break;
     case "IF":
       if (
-        cond === "ZERO"
-          ? h === 0
-          : cond === "NEG"
-            ? Number(h) < 0
-            : cond === "POS"
-              ? Number(h) > 0
-              : typeof h === "string"
+        cond === "EMPTY"
+          ? s.stack.length === 0
+          : cond === "ZERO"
+            ? h === 0
+            : cond === "NEG"
+              ? Number(h) < 0
+              : cond === "POS"
+                ? Number(h) > 0
+                : typeof h === "string"
       )
         s.pc = dest;
       break;

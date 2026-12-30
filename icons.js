@@ -1,4 +1,10 @@
 const icons = {
+  PUSH: "M3 13h18v8H3z M12 2v8m-4-4 4 4 4-4 M7 17h10",
+  POP: "M3 13h18v8H3z M12 10V2m-4 4 4-4 4 4 M7 17h10",
+  CALL: "M4 3v7q0 4 4 4h12m-5-5 5 5-5 5M4 18v3",
+  RET: "M20 20v-6q0-5-5-5H4l5-5M4 9l5 5",
+  over: "M3 15a9 9 0 0 1 17-5l1 4-5-2M10 19h4",
+
   map: "M3 5l6-3 6 3 6-3v17l-6 3-6-3-6 3z M9 2v17 M15 5v17",
   hint: "M8 16c0-4-3-3-3-8a7 7 0 1114 0c0 5-3 4-3 8z M9 20h6 M11 23h2",
   guide: "M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15",
@@ -27,6 +33,10 @@ export function icon(name) {
   return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="${["play", "pause", "stop", "step", "back"].includes(name) ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[name]}"/></svg>`;
 }
 export const help = {
+  PUSH: "Move the held sample onto the stack. Milo’s paws are now empty.",
+  POP: "Take the top sample off the stack, replacing anything held.",
+  CALL: "Save a return address and jump to a routine. Tap a line to set its entry.",
+  RET: "Return to the instruction after the most recent CALL. Keep the held value.",
   TAKE: "Take the next sample, replacing anything held. Empty IN ends the run.",
   SEND: "Send what Milo holds to OUT, leaving his paws empty.",
   STORE: "Copy the held value to a table. Milo keeps the original.",

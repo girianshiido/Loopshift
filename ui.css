@@ -1094,3 +1094,98 @@ article th {
     font-size: 0.87rem;
   }
 }
+
+/* The rightmost tile in each strip is the next one to be popped. */
+#lab.stackLab {
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+}
+#world .dispenser[data-table] {
+  pointer-events: none;
+}
+#over[hidden] {
+  display: none;
+}
+#over {
+  color: #f3b2fb;
+}
+.row.resumeAt .num {
+  color: #fac7ff;
+  box-shadow: inset -3px 0 #e9abf8;
+  background: #e9abf813;
+}
+.strip,
+.strip > div {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  min-width: 0;
+}
+.strip {
+  color: #78dfe4;
+  border: 1px solid #78dfe440;
+  background: #113042;
+  border-radius: 11px;
+  padding: 0.35em 0.6em;
+  flex: 1;
+  gap: 0.7em;
+}
+.strip b {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.78em;
+}
+.strip > div {
+  overflow: auto;
+  scrollbar-width: none;
+  font:
+    700 1em ui-monospace,
+    Menlo,
+    monospace;
+  min-height: 1.75em;
+}
+.strip span {
+  flex: none;
+  min-width: 1.75em;
+  padding: 0.25em;
+  border-radius: 5px;
+  text-align: center;
+  background: #ffffff14;
+}
+.strip span:last-child {
+  background: #78dfe4;
+  color: #122637;
+}
+.strip.return {
+  color: #edbafa;
+  border-color: #e9abf841;
+  background: #282c46;
+}
+.strip.return span:last-child {
+  background: #edbafa;
+}
+@media (max-width: 780px), (max-height: 520px) {
+  .strip {
+    font-size: 0.9em;
+    padding: 0.18em 0.35em;
+    gap: 0.45em;
+  }
+  footer:has(#over:not([hidden])) {
+    gap: 3px;
+    padding: 0.35rem;
+  }
+  footer:has(#over:not([hidden])) button {
+    padding: 0 0.32em;
+    min-width: 2.1em;
+  }
+}
+article svg.treeHint {
+  width: 100%;
+  height: auto;
+  max-height: 45vh;
+  display: block;
+  margin: 1em auto 0;
+  font:
+    bold 16px ui-monospace,
+    Menlo,
+    monospace;
+}
