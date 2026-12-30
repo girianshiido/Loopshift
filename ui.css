@@ -1047,3 +1047,50 @@ article th {
     font-size: 0.65rem;
   }
 }
+/* A long input stream must scroll in its own tray rather than stretch the
+   implicit column holding the lab and the register selector. */
+#lab {
+  grid-template-columns: minmax(0, 1fr);
+}
+#trays,
+#trays > div > div,
+#lab header {
+  min-width: 0;
+}
+@media (max-width: 480px), (max-height: 520px) and (orientation: landscape) {
+  #trays > div > div {
+    gap: 0.22em;
+  }
+  #trays b {
+    letter-spacing: 0.02em;
+    font-size: 0.73rem;
+  }
+  .indexed #trays > div {
+    padding: 0.18em 0.32em;
+  }
+  .indexed .token {
+    padding: 0 0.23em;
+    min-width: 1.55em;
+  }
+  .indexed #where {
+    font-size: 0.64rem;
+    letter-spacing: 0.08em;
+  }
+
+  .indexed .reg:not(:has([data-indirect])) {
+    flex: 0.55;
+  }
+  .indexed
+    #registers:has(.reg:nth-child(3):last-child)
+    button[data-indirect]
+    span,
+  .indexed
+    #registers:has(.reg:nth-child(2):last-child)
+    button[data-indirect]
+    span {
+    display: inline;
+  }
+  .indexed #registers:has(.reg:nth-child(3):last-child) button {
+    font-size: 0.87rem;
+  }
+}
