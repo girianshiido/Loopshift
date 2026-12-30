@@ -23,10 +23,10 @@ export class Trace {
   }
 }
 
-export function memoryView(cells, state, previous, active) {
+export function memoryView(cells, state, previous, active, watched = new Set()) {
   const row = (label, read, style) =>
     `<tr><th scope="row">${label}</th>${cells.map((_, i) =>
-      `<td class="${style(i)}">${read(i) ?? "·"}</td>`
+      `<td class="${style(i)}" data-watch="${i}">${read(i) ?? "·"}</td>`
     ).join("")}</tr>`;
   const live = (i) => state.ram["@" + i];
   const mark = (i) => i === active ? "address" : "";
@@ -35,11 +35,27 @@ export function memoryView(cells, state, previous, active) {
     cells[i] !== live(i) ? "modified" : "",
     previous && previous.ram["@" + i] !== live(i) ? "written" : "",
   ].join(" ");
+  const action = state.readOnlyRack ? "Pause on read" : "Pause on change";
+  const button = i => `<button aria-pressed="${watched.has(i)}" aria-label="${action} at cell ${i}" title="${action} at cell ${i}">${i}</button>`;
   const value = active == null ? "" : `[${active}] = ${live(active) ?? "·"}`;
   return `<div class="readout"><span>${value}</span> Hand ${state.hand ?? "–"}</div>
     <table aria-label="Rack memory"><tbody>
-    ${row("Index", i => i, mark)}
+    ${row("Index", button, mark)}
     ${row("Start", i => cells[i], mark)}
     ${row("Now", live, style)}
     </tbody></table>`;
+}
+
+// A read-only rack can only be observed on reads. On writable racks,
+// copying a value onto itself does not interrupt execution.
+export function watchHit(previous, state, watched) {
+  if (!previous || !watched.size || state.error || !state.place.startsWith("@"))
+    return null;
+  const key = state.place;
+  const i = Number(key.slice(1));
+  if (!watched.has(i)) return null;
+  if (state.readOnlyRack)
+    return state.reads > previous.reads ? `[${i}] = ${state.ram[key]}` : null;
+  const from = previous.ram[key], to = state.ram[key];
+  return from === to ? null : `[${i}]  ${from ?? "·"} → ${to ?? "·"}`;
 }

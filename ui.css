@@ -927,9 +927,6 @@ article th {
   letter-spacing: 0;
   white-space: nowrap;
 }
-#world .cell[data-table] {
-  pointer-events: none;
-}
 #world .lit .surface {
   stroke: var(--mint);
   stroke-width: 9;
@@ -1600,4 +1597,79 @@ dialog.atlas {
   #memoryView td { height: min(1.7em, 13cqh); }
   #memoryView table { font-size: min(3.8cqw, 9.5cqh); }
   #cycles, #memoryView { padding-top: 2.2rem; }
+}
+
+/* Rack watchpoints are shared by all three views. */
+#world .cell[data-table] {
+  pointer-events: all;
+}
+#world .cell:not(.watched) .pin {
+  display: none;
+}
+[data-watch] {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#memoryView td button {
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  padding: .12em 0;
+  color: inherit;
+}
+#memoryView button[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  right: 6%;
+  top: 0;
+  background: #ff8177;
+  border-radius: 50%;
+  width: .5em;
+  height: .5em;
+}
+#memoryView td[data-watch]:hover {
+  outline: 1px solid #ff8177;
+}
+#cycles [data-watch]:hover circle:first-child {
+  stroke: #ff8177;
+  stroke-width: 4;
+}
+.watchHit {
+  color: #ffac9e;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Leave space for the result on narrow racks with short input queues. */
+@media (max-width: 500px), (max-height: 520px) {
+  #trays:has(#reads:not([hidden])) > div:first-child {
+    flex: 0 1 auto;
+    max-width: 34%;
+  }
+  #trays:has(#reads:not([hidden])) #input {
+    flex: 0 1 auto;
+  }
+  #trays:has(#reads:not([hidden])) #reads {
+    font-size: .65rem;
+    padding: .3em;
+  }
+  #lab.indexed h1 {
+    text-wrap: pretty;
+    line-height: 1.15;
+  }
+  #lab.indexed #where {
+    display: block;
+    font-size: clamp(8px, 2.4vw, 10px);
+    line-height: 1.25;
+    letter-spacing: .045em;
+  }
+  #lab.indexed #stage {
+    width: min(100cqw, 142cqh);
+    transform: scaleY(.94);
+  }
+  #status {
+    line-height: 1.2;
+    gap: .38em;
+  }
 }

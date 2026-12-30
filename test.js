@@ -90,6 +90,12 @@ const solutions = [
   "La SB SC IA -N Z17 LB P10 -B +a SB -C N4 LB SC J4 LC O",
   "IA LA SC -A SB La SD IB DC -B N19 Lb +c -D N8 +D SD J8 LD Sa IA -N N2",
   "T SB T SC LN SA DA -B N1 SD Ld +C -a N7 +a Sa J7",
+  "T SA T SB Z10 La SA DB P6 LA O",
+  "T SA La -A Z10 +A SA IB J3 LB O",
+  "T SA SB Lb -B Z10 +B SB J4 LA -B Z17 LB Xa SA J10 LB",
+  "T SA La N14 SB LA O LB -N Sa LB SA J3 LA",
+  "T SA LN SB La SA DB P5 LA SB La SA IC LA -B N11 P11 LC O",
+  "T SA SB SC La SA Lb SB Lb SB -A N5 P5 LC SA LA -B Z24 La SA Lb SB J16 LA O",
 ];
 const names = {
   H: "HALF",
@@ -468,8 +474,8 @@ console.log(
   "Stack bounds, return addresses, nested loops, recursion, rewind and progression passed.",
 );
 
-// All 78 previous routes must stay unchanged during development.
-const entries = [null, 6, 6, 6, 6, 9, 12, 6, 48, 6, 56, 45, 48, 45];
+// All 84 previous routes must stay unchanged during development.
+const entries = [null, 6, 6, 6, 6, 9, 12, 6, 48, 6, 56, 45, 48, 45, 48];
 for (const l of levels) {
   const prior = l.i % 6 === 0 ? entries[l.wing] : l.i;
   assert.deepEqual(l.requires, prior === null ? [] : [prior - 1]);
@@ -718,3 +724,80 @@ assert.ok(frame.error);
 assert.equal(historyTrace.seek(historyTrace.end - 1).error, "");
 assert.equal(historyTrace.seek(historyTrace.end).error, frame.error);
 console.log("Rewind, replay, memory display and failed-test history passed.");
+
+// Enumerate every successor function on up to four nodes and every
+// starting node. A deliberately naive N+1 walk supplies the oracle.
+import { routeDiagram } from "./cycles.js";
+import { watchHit } from "./trace.js";
+const linksCode = solutions.slice(84, 90).map(parse);
+let routesChecked = 0;
+for (let n = 1; n <= 4; n++) {
+  for (let id = 0; id < n ** n; id++) {
+    const cells = Array.from({ length: n }, (_, i) => Math.floor(id / n ** i) % n);
+    for (let startAt = 0; startAt < n; startAt++) {
+      const sequence = [startAt];
+      for (let k = 0; k < 3 * n; k++) sequence.push(cells[sequence.at(-1)]);
+      const stop = sequence.findIndex((v, i) => sequence.indexOf(v) !== i);
+      const entry = sequence[stop], depth = sequence.indexOf(entry);
+      const period = stop - depth;
+      const checkRoute = (i, overrides) => {
+        const t = { cells, input: [startAt], expected: [], ...overrides };
+        const level = levels[i + 84];
+        const r = run(linksCode[i], level, t);
+        assert.ok(r.done, JSON.stringify({ i, t, error: r.error }));
+        if (level.readOnlyRack) assert.equal(r.writes, 0);
+        routesChecked++;
+      };
+      for (let k = 0; k <= 3 * n; k++)
+        checkRoute(0, { input: [startAt, k], expected: [sequence[k]], maxReads: k });
+      if (period === 1) {
+        checkRoute(1, { expected: [depth], maxReads: n });
+        const final = cells.map((v, i) => sequence.includes(i) ? entry : v);
+        checkRoute(2, { final, maxWrites: n - 1 });
+      }
+      checkRoute(3, { expected: sequence.slice(0, stop), maxReads: n + 1 });
+      checkRoute(4, { expected: [period], maxReads: 2 * n });
+      checkRoute(5, { expected: [entry], maxReads: 5 * n });
+    }
+  }
+}
+
+for (const l of levels.slice(84, 90)) {
+  const cases = new Set();
+  for (const t of l.tests) {
+    const r = run(linksCode[l.i - 84], l, t);
+    const i = t.input[0];
+    const svg = routeDiagram(t, i, r, new Set([i]));
+    const path = [i];
+    for (let j = 0; j < t.cells.length; j++) path.push(t.cells[path.at(-1)]);
+    const at = path.findIndex((v, k) => path.indexOf(v) !== k);
+    const mu = path.indexOf(path[at]);
+    cases.add([t.cells.length, mu, at - mu].join());
+    assert.ok(svg.includes(path.slice(0, at + 1).join(" → ")));
+    assert.equal(svg.match(/marker-end=/g).length, at);
+    assert.doesNotMatch(svg, /NaN|undefined|Infinity/);
+  }
+  assert.equal(cases.size, l.i === 85 || l.i === 86 ? 36 : 120);
+}
+console.log(routesChecked + " exhaustive linked-structure runs and route diagrams passed.");
+
+const pins = new Set([0]);
+const read = levels[84], write = levels[86];
+const onRead = { cells: [0], input: [], expected: [] };
+const onWrite = { cells: [1, 0], input: [], expected: [] };
+function observe(l, t, str) {
+  const c = parse(str);
+  let before = start(l, c, t);
+  return c.map(() => {
+    const next = step(c, t, before);
+    const hit = watchHit(before, next, pins);
+    before = next;
+    return hit;
+  });
+}
+assert.deepEqual(observe(read, onRead, "La SA La"), ["[0] = 0", null, "[0] = 0"]);
+assert.deepEqual(observe(write, onWrite, "La Sa LA Sa Sa"), [null, null, null, "[0]  1 → 0", null]);
+assert.deepEqual(observe(write, onWrite, "LA Xa"), [null, "[0]  1 → 0"]);
+assert.deepEqual(observe(read, { ...onRead, maxReads: 0 }, "La"), [null]);
+assert.deepEqual(observe(read, { ...onRead, cells: [1, 0] }, "La SB Lb"), ["[0] = 1", null, null]);
+console.log("Watchpoints distinguish reads, changes, identical writes, swaps and failed accesses.");

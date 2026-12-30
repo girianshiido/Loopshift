@@ -81,3 +81,51 @@ export function cycleDiagram(p, active, state) {
     .join(", ");
   return `<div><span>${caption}</span> · Hand ${state.hand ?? "–"}</div><svg viewBox="0 0 640 340" role="img" aria-label="Original cycles: ${label}" text-anchor="middle" font-weight="750">${rings.join("")}</svg>`;
 }
+
+// Show only the original route reachable from IN. Destructive algorithms
+// can overwrite links, so the diagram never follows the live rack.
+export function routeDiagram(test, active, state, watched = new Set()) {
+  const path = [], points = new Map();
+  let next = test.input[0];
+  while (!points.has(next)) {
+    points.set(next, path.length);
+    path.push(next);
+    next = test.cells[next];
+  }
+  const first = points.get(next);
+  const count = path.length;
+  const pitch = Math.min(115, 546 / Math.max(1, count - 1));
+  const x = k => 320 + (k - (count - 1) / 2) * pitch;
+  const y = 116, r = count < 7 ? 32 : 25;
+  const last = x(count - 1), loop = x(first);
+  const blue = "#83caff", mint = "#72eaca", gold = "#ffbf78";
+  const arrows = [blue, mint, gold].map((ink, i) =>
+    `<marker id="route${i}" markerWidth="4" markerHeight="4" refX="3.9" refY="2" orient="auto"><path d="M0 0 L4 2 0 4Z" fill="${ink}"/></marker>`
+  ).join("");
+  const edges = path.map((i, k) => {
+    const color = i === active ? 2 : k < first ? 0 : 1;
+    let d;
+    if (k + 1 < count) d = `M${x(k) + r} ${y} H${x(k + 1) - r - 4}`;
+    else if (loop === last)
+      d = `M${last + 14} ${y + r - 4} c75 110 -103 110 -28 4`;
+    else {
+      const turn = Math.min((last - loop) / 2, 46);
+      d = `M${last} ${y + r} V176 q0 ${turn} ${-turn} ${turn} H${loop + turn} q${-turn} 0 ${-turn} ${-turn} V${y + r + 4}`;
+    }
+    return `<path d="${d}" marker-end="url(#route${color})" stroke="${[blue, mint, gold][color]}" stroke-width="4" fill="none"/>`;
+  });
+  const nodes = path.map((i, k) => {
+    const pointers = ["A", "B", "C"].filter(key => state.ram[key] === i);
+    const color = i === active ? gold : k < first ? blue : mint;
+    const mark = watched.has(i) ? `<circle cx="${r - 3}" cy="${-r + 3}" r="8" fill="#ff8177" stroke="#102638" stroke-width="3"/>` : "";
+    return `<g transform="translate(${x(k)} ${y})" data-watch="${i}" aria-label="Cell ${i}">
+      <circle r="${r}" fill="${color}"/>
+      <text dy=".35em" font-size="${r + 6}" fill="#082336">${i}</text>
+      <text y="${-r - 18}" font-size="24" fill="#f3f6ff">${pointers.join("")}</text>
+      ${mark}</g>`;
+  });
+  const label = [...path, next].join(" → ");
+  const caption = active == null ? "Original path" : `[${active}] = ${state.ram["@" + active] ?? "·"}`;
+  return `<div><span>${caption}</span> · Hand ${state.hand ?? "–"}</div><svg viewBox="0 0 640 256" role="img" aria-label="Original path: ${label}" text-anchor="middle" font-weight="750">
+    <defs>${arrows}</defs>${edges.join("")}${nodes.join("")}</svg>`;
+}

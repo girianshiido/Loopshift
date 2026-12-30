@@ -61,12 +61,13 @@ function rack(ram) {
       y = n > 6 ? 806 : 832;
     positions["@" + i] = [x, y - 205];
     const w = pitch - 5;
-    return `<g transform="translate(${x} ${y})" class="cell" data-table="@${i}" aria-label="Cell ${i}">
+    return `<g transform="translate(${x} ${y})" class="cell" data-watch="${i}" data-table="@${i}" aria-label="Cell ${i}">
       <ellipse cy="18" rx="${pitch * 0.55}" ry="25" fill="#613013" opacity=".23"/>
       <rect x="${-w / 2}" y="-66" width="${w}" height="99" rx="14" fill="#244945" stroke="#1b3437" stroke-width="5"/>
       <rect class="surface" x="${-w / 2}" y="-84" width="${w}" height="49" rx="12" fill="#d2a460" stroke="#705038" stroke-width="5"/>
       <ellipse cy="-58" rx="${w * 0.39}" ry="12" fill="#765331"/>
       <text class="index" y="16" text-anchor="middle" fill="#beffe7" font-size="54">${i}</text>
+      <circle class="pin" cx="${w / 2 - 12}" cy="14" r="13" fill="#ff8177" stroke="#442735" stroke-width="4"/>
       <g class="sample" transform="translate(0 -105) scale(.87)">${chip(ram["@" + i], 0, 0)}</g></g>`;
   }).join("");
 }

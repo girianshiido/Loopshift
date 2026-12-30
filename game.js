@@ -1,8 +1,8 @@
-import { Trace, memoryView } from "./trace.js?v=0.8.0";
-import { cycleDiagram } from "./cycles.js?v=0.8.0";
-import { targets } from "./targets.js?v=0.8.0";
-import { grid, erase, put, size, gaps, closeGaps } from "./slots.js?v=0.8.0";
-import { levels, wings, readTree } from "./levels.js?v=0.8.0";
+import { Trace, memoryView, watchHit } from "./trace.js?v=0.9.0";
+import { cycleDiagram, routeDiagram } from "./cycles.js?v=0.9.0";
+import { targets } from "./targets.js?v=0.9.0";
+import { grid, erase, put, size, gaps, closeGaps } from "./slots.js?v=0.9.0";
+import { levels, wings, readTree } from "./levels.js?v=0.9.0";
 import {
   start,
   step,
@@ -11,9 +11,9 @@ import {
   branches,
   memory,
   writable,
-} from "./engine.js?v=0.8.0";
-import { icon, help } from "./icons.js?v=0.8.0";
-import { display, travel } from "./scene.js?v=0.8.0";
+} from "./engine.js?v=0.9.0";
+import { icon, help } from "./icons.js?v=0.9.0";
+import { display, travel } from "./scene.js?v=0.9.0";
 const $ = (id) => document.getElementById(id);
 const dialog = document.querySelector("dialog"),
   article = document.querySelector("article");
@@ -28,6 +28,7 @@ try {
 } catch {}
 const unlocked = (l) => practice || l.requires.every((n) => data.solved[n]);
 const breaks = new Set();
+const watched = new Set();
 const trace = new Trace();
 let l,
   code,
@@ -58,6 +59,7 @@ function openLevel(i) {
   if (!unlocked(levels[i])) return;
   dialog.close();
   breaks.clear();
+  watched.clear();
   l = levels[i];
   data.at = i;
   code = grid(data.programs[i] || [], l.limit);
@@ -75,7 +77,7 @@ function openLevel(i) {
   $("blocks").innerHTML = l.ops.map((op) => block({ op }, true)).join("");
   $("blocks").scrollTop = $("scroll").scrollTop = 0;
   $("cases").hidden = l.tests.length < 2;
-  $("cycleToggle").hidden = !l.permutation;
+  $("cycleToggle").hidden = !l.permutation && !l.linked;
   $("memoryToggle").hidden = !l.indexed;
   setView("lab");
   reset(l.tests[0]);
@@ -205,10 +207,11 @@ function registers(active) {
   const live = pointer ? s.ram[pointer] : null;
   const address = live ?? (s.place.startsWith("@") ? Number(s.place.slice(1)) : null);
   if (!$("memoryView").hidden) {
-    $("memoryView").innerHTML = memoryView(test.cells, s, trace.frames[trace.index - 1], address);
+    $("memoryView").innerHTML = memoryView(test.cells, s, trace.frames[trace.index - 1], address, watched);
   } else if (!$("cycles").hidden) {
-    const p = test.cells[0] === null ? test.input : test.cells;
-    $("cycles").innerHTML = cycleDiagram(p, address, s);
+    $("cycles").innerHTML = l.linked
+      ? routeDiagram(test, address, s, watched)
+      : cycleDiagram(test.cells[0] === null ? test.input : test.cells, address, s);
   }
   const direct =
     accessing && memory.includes(accessing.op) ? accessing.table : null;
@@ -231,6 +234,7 @@ function registers(active) {
   box.classList.toggle("selecting", choosing);
   for (const cell of $("benches").querySelectorAll(".cell")) {
     const index = Number(cell.dataset.table.slice(1));
+    cell.classList.toggle("watched", watched.has(index));
     cell.classList.toggle("lit", cell.dataset.table === "@" + live);
     cell.classList.toggle(
       "inspected",
@@ -247,6 +251,17 @@ $("registers").onclick = (e) => {
   });
 };
 
+$("space").addEventListener("click", (e) => {
+  const cell = e.target.closest("[data-watch]");
+  if (!l.indexed || !cell || drag) return;
+  const index = Number(cell.dataset.watch);
+  if (watched.has(index)) watched.delete(index);
+  else watched.add(index);
+  const fromKeyboard = e.detail === 0;
+  update();
+  if (fromKeyboard)
+    $("memoryView").querySelector(`[data-watch="${index}"] button`)?.focus();
+});
 const views = [
   ["memoryView", "memoryToggle", "Show memory"],
   ["cycles", "cycleToggle", "Show cycles"],
@@ -257,7 +272,8 @@ function setView(id) {
     $(view).hidden = !on;
     const toggle = $(control);
     toggle.setAttribute("aria-pressed", String(on));
-    toggle.title = on ? "Show laboratory" : label;
+    toggle.title = on ? "Show laboratory" :
+      view === "cycles" && l.linked ? "Show path" : label;
     toggle.setAttribute("aria-label", toggle.title);
   }
 }
@@ -357,6 +373,10 @@ function update() {
       );
   }
   let content = msg;
+  if (!playing && !motion && !msg && !s.done) {
+    const hit = watchHit(trace.frames[trace.index - 1], s, watched);
+    if (hit) content = '<span class="watchHit">● ' + hit + '</span>';
+  }
   if (pending)
     content =
       pending.kind === "target"
@@ -579,7 +599,8 @@ function commit(next) {
   s = trace.record(next);
   motion = null;
   display(s, test.input);
-  if (s.error || (!s.done && breaks.has(code[s.pc]?.id))) pause();
+  if (s.error || (!s.done && (breaks.has(code[s.pc]?.id) ||
+      watchHit(trace.frames[trace.index - 1], s, watched)))) pause();
   if (s.done) conclude();
   else update();
 }
@@ -692,7 +713,7 @@ function map() {
     })
     .join("");
   popup(
-    `<div class="mapTitle"><small>Loopshift · v0.8.0${practice ? " · Practice" : guest ? " · Guest" : ""}</small>
+    `<div class="mapTitle"><small>Loopshift · v0.9.0${practice ? " · Practice" : guest ? " · Guest" : ""}</small>
   <h2>Mission map <span>${count} / ${levels.length}</span></h2>
   <progress value="${count}" max="${levels.length}" aria-label="Completed missions"></progress></div><div class="paths">${tracks}</div>`,
     true,
@@ -755,7 +776,10 @@ $("hint").onclick = () =>
   );
 $("guide").onclick = () =>
   popup(
-    (l.dynamic
+    (l.linked
+      ? "<small>Field guide</small><h2>Linked structures</h2><p>Each cell holds the index of the next cell. Start at the first number in IN. Several links may lead to the same cell. A root points to itself.</p><p><b>LOAD [A]</b> then <b>STORE A</b> follows one link. N is the number of cells. Only bracketed operands access the rack.</p><p>Tap the three dots to see the original path. Blue nodes lead into a green cycle. Letters show the current registers. Gold marks the active cell.</p>" +
+        (l.readOnlyRack ? "<p>The rack is read-only.</p>" : "")
+      : l.dynamic
       ? "<small>Field guide</small><h2>Dynamic programming</h2><p>Break the question into smaller problems. Store their answers and reuse them. A prefix ending at i contains cells 0 through i, including both ends.</p><p><b>LOAD A</b> reads a register. <b>LOAD [A]</b> reads cell A. N is the length. GOAL shows the required final rack. Only accesses to numbered cells count toward the limits.</p>"
       : l.permutation
       ? "<small>Field guide</small><h2>Permutations</h2><p>Each index from 0 to N − 1 has one destination p(i). Every destination occurs once. Follow the arrows until you return to your starting index. That path is a cycle. A loop from an index to itself counts as one cycle.</p><p>Tap the three connected dots to see the original cycles. The gold ring marks the active cell. Its displayed value follows any changes to the rack.</p><p><b>LOAD A</b> reads a register. <b>LOAD [A]</b> follows the link at index A. N is the length.</p>" +
@@ -781,7 +805,9 @@ $("guide").onclick = () =>
         ? "<p><b>Procedures</b> · CALL saves the next line on a separate return stack. RET goes back there. Tables and samples are shared. Finish every call with RET. Use TAKE on empty IN in the main program to stop before the routine.</p><p>At a CALL, use ↷ or Shift + F10 to run to its return or the next breakpoint. For recursion, call the same entry again, up to 64 calls deep.</p>"
         : "") +
       (l.indexed
-        ? "<p>Tap the grid to compare the original rack with memory now. Mint values have changed. Gold marks the current cell.</p>"
+        ? "<p>Tap the grid to compare the original rack with memory now. Mint values have changed. Gold marks the current cell.</p><p>Tap a cell to pause after " +
+          (l.readOnlyRack ? "each read" : "its value changes") +
+          ". Tap again to remove the red dot. Instant tests skip these stops.</p>"
         : "") +
       "<p>When paused, drag the history slider to revisit any recorded step. Resume from there or test instantly to record the full run.</p>" +
       (l.tests.length > 1

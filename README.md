@@ -1,12 +1,18 @@
 # Loopshift
 
-[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v0.8.0
+[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v0.9.0
 
 A programming puzzle game starring Milo, the last scientist on shift. Build a program by dragging blocks into the editor. Tap a table or line to bind a reference. Run the program, step through it in either direction or use the lightning bolt to check all batches instantly.
 
-There are 84 missions. Complete Orientation to open Arithmetic, Logic, Data handling, Sorting, Indexed memory and Stacks. Missions 09 and 12 open Sequences and Number theory. Complete Indexed memory (43–48) to open Array sorting (49–54) and Permutations (73–78). Full scan (45) opens Search (67–72) and Dynamic programming (79–84). Finish Return to sender (56) to open Procedures (61–66). Drafts and progress stay in the current browser. [Guest play](https://girianshiido.github.io/Loopshift/?guest) starts a separate unsaved session.
+There are 90 missions. Complete Orientation to open Arithmetic, Logic, Data handling, Sorting, Indexed memory and Stacks. Missions 09 and 12 open Sequences and Number theory. Complete Indexed memory (43–48) to open Array sorting (49–54), Permutations (73–78) and Linked structures (85–90). Full scan (45) opens Search (67–72) and Dynamic programming (79–84). Finish Return to sender (56) to open Procedures (61–66). Drafts and progress stay in the current browser. [Guest play](https://girianshiido.github.io/Loopshift/?guest) starts a separate unsaved session.
 
 [Practice mode](https://girianshiido.github.io/Loopshift/?practice) opens all missions in an isolated session. Append a mission number, e.g. [practice 67](https://girianshiido.github.io/Loopshift/?practice=67), to start there directly. The ordinary campaign keeps its 0.4 development prerequisites. Practice neither reads nor writes campaign saves.
+
+## Linked structures
+
+[Practice 85](https://girianshiido.github.io/Loopshift/?practice=85) introduces successor tables, where several cells can point to the same index. The six missions cover a fixed number of hops, root depth, path compression, marking visited nodes, cycle length and finding the first repeated index within 5N reads. The final reference solution uses Floyd’s two-pointer algorithm. Any other solution within the limits can pass.
+
+Tap the three connected dots for the original path starting at IN. The blue tail leads into the green cycle. Letters above nodes show registers holding that index, and gold shows the active cell. Rewriting the rack leaves the original arrows in place for comparison. The memory view shows the new values.
 
 ## Dynamic programming
 
@@ -21,6 +27,8 @@ The grid button on every indexed mission compares the original rack with its cur
 Tap the three connected dots to switch between the lab and the original cycles. The highlighted index follows Milo’s rack accesses. The value in the caption and the contents of his hand reflect the current step, even after a write. Rewind to inspect an earlier state.
 
 ## Debugging
+
+Tap a rack cell or its column in memory to toggle a watchpoint. A red dot marks the index. On a writable rack, execution pauses after its value changes. On a read-only rack, execution pauses after each read of that index. Linked structures also support tapping a node in the path view. Watchpoints remain set during edits and test changes in the same mission. Instant tests skip all breakpoints and watchpoints.
 
 After two recorded steps, pause or test instantly to reveal a history slider. Drag it in either direction and resume at any recorded instruction. Back, step, breakpoints and calls share this history. A new test, a reset or an edit starts a new trace. Reviewing a past step preserves earned stars.
 
@@ -60,7 +68,8 @@ Step over a CALL with Shift + F10 or the curved arrow. Execution stops at the re
 
 Serve the root directory over HTTP. The game has no runtime dependencies. GitHub Pages publishes the root of main.
 
-- Run `node test.js` to check reference programs and interpreter failures.
+- Run `node test.js` to check reference programs and interpreter failures. The linked structure checks enumerate every successor function and starting index through four nodes.
+- Open `layout-test.html` to check four phone and tablet viewport sizes in isolated practice sessions.
 - Edit `engine.ts` and run `npm install && npm run build` to update the checked-in ES module.
 - Define missions and test generators in `levels.js`. Seeded batches are reproducible.
 - The SVG character and interactions are in `index.html`, `ui.css` and `scene.js`. Editing and simulation controls are in `game.js`.

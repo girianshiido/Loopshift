@@ -13,6 +13,7 @@ export const wings = [
   "Search",
   "Permutations",
   "Dynamic programming",
+  "Linked structures",
 ];
 export const levels = [];
 const io = "TAKE SEND",
@@ -1601,6 +1602,139 @@ dynamic(
   }),
 );
 
+// Each cell points to one successor. A walk consists of a (possibly
+// empty) tail followed by a cycle. Unrelated cells must be preserved.
+function walk(cells, start) {
+  const path = [];
+  let i = start;
+  while (!path.includes(i)) {
+    path.push(i);
+    i = cells[i];
+  }
+  return { path, entry: i, depth: path.indexOf(i) };
+}
+
+function links(name, goal, limit, ops, registers, hint, sample, solve, writable = false) {
+  const tests = [], seen = new Set();
+  function add(cells, start, hops) {
+    const route = walk(cells, start);
+    const result = solve(cells, route, hops);
+    if (!result) return;
+    const t = { input: [start], cells, expected: [], ...result };
+    const key = cells.join() + ":" + t.input.join();
+    if (seen.has(key)) return;
+    seen.add(key);
+    tests.push(t);
+  }
+  add(...sample);
+  let seed = 439;
+  function pick(n) {
+    seed = (seed * 16807) % 2147483647;
+    return seed % n;
+  }
+  for (let n = 1; n <= 8; n++) {
+    // Every possible combination of tail and cycle lengths, including
+    // fixed points, full cycles and walks with unreachable nodes.
+    for (let size = 1; size <= n; size++) {
+      for (let depth = 0; depth < size; depth++) {
+        for (let trial = 0; trial < 3; trial++) {
+          const order = Array.from({ length: n }, (_, j) => j);
+          for (let j = n - 1; j > 0; j--) {
+            const k = pick(j + 1);
+            [order[k], order[j]] = [order[j], order[k]];
+          }
+          const cells = order.map(() => pick(n));
+          for (let j = 0; j < size; j++)
+            cells[order[j]] = order[j + 1 < size ? j + 1 : depth];
+          add(cells, order[0], [0, pick(n + 1), 2 * n + pick(n)][trial]);
+        }
+      }
+    }
+  }
+  const i = levels.length;
+  levels.push({
+    i, wing: Math.floor(i / 6), name, goal, limit, tests, hint,
+    indexed: true, linked: true, readOnlyRack: !writable,
+    ops: ops.split(" "),
+    conditions: ["NEG", "ZERO", "POS"],
+    ram: { ...Object.fromEntries([...registers].map(k => [k, 0])), N: null },
+  });
+}
+
+const chase = "TAKE LOAD STORE SUB IF JUMP";
+links(
+  "Relay",
+  "IN gives a start and k. Follow k links and send the landing index.",
+  13,
+  chase + " DEC SEND",
+  "AB",
+  "Cell i holds the next index. Store the start in A and k in B. LOAD [A] followed by STORE A moves one hop. Zero hops leave A unchanged.",
+  [[3, 5, 1, 2, 4, 3], 0, 7],
+  (cells, { path, depth }, k) => {
+    const period = path.length - depth;
+    const at = k < depth ? k : depth + (k - depth) % period;
+    return { input: [path[0], k], expected: [path[at]], maxReads: k };
+  },
+);
+links(
+  "Root depth",
+  "From IN, count the links to a node pointing to itself. Send that count.",
+  14,
+  chase + " ADD INC SEND",
+  "AB",
+  "A root points to itself. Compare [A] with A before counting a hop. Add A back to the difference to recover the next index without another read.",
+  [[2, 1, 5, 1, 3, 4], 0],
+  (cells, { path, depth }) => path.length === depth + 1
+    ? { expected: [depth], maxReads: cells.length } : null,
+);
+links(
+  "Shortcut",
+  "Point every node on the path from IN directly to its root. Leave all others alone.",
+  21,
+  chase + " ADD SWAP",
+  "AB",
+  "Keep the start in A and walk B to the self-pointing root. Walk from A again. SWAP [A] writes the root while retrieving the old link for the next hop.",
+  [[3, 2, 4, 1, 4, 3, 5], 0],
+  (cells, { path, entry, depth }) => {
+    if (path.length !== depth + 1) return null;
+    const final = [...cells];
+    for (const i of path) final[i] = entry;
+    return { final, maxWrites: cells.length - 1 };
+  },
+  true,
+);
+links(
+  "Trail markers",
+  "From IN, send each index until the first repeat. Omit the repeat. You may mark cells.",
+  17,
+  chase + " SEND",
+  "AB",
+  "All original links are nonnegative. Save a link in B, then subtract N from it and write it back. A negative link means you have already sent this index.",
+  [[3, 5, 1, 2, 4, 2], 0],
+  (cells, { path }) => ({ expected: path, maxReads: cells.length + 1 }),
+  true,
+);
+links(
+  "Period",
+  "From IN, send the length of the cycle you reach. Ignore the path leading to it.",
+  23,
+  chase + " INC DEC SEND",
+  "ABC",
+  "After N hops you must be inside the cycle. Save that index. Count the hops until you return to it, taking at least one hop even on a self-loop.",
+  [[4, 3, 0, 1, 6, 5, 3], 2],
+  (cells, { path, depth }) => ({ expected: [path.length - depth], maxReads: 2 * cells.length }),
+);
+links(
+  "Tortoise and hare",
+  "From IN, send the first index visited twice. The links are read-only.",
+  30,
+  chase + " SEND",
+  "ABC",
+  "Keep the start in C. Move A one hop and B two hops per round until they meet. Reset A to C. Now move both one hop per round. Their first meeting in this phase is the answer. Check before moving.",
+  [[2, 4, 6, 5, 3, 1, 3, 6], 0],
+  (cells, { entry }) => ({ expected: [entry], maxReads: 5 * cells.length }),
+);
+
 // Display numbers, not save IDs. Retain the short development routes.
 const after = {
   Orientation: [],
@@ -1617,6 +1751,7 @@ const after = {
   Search: [45],
   Permutations: [48],
   "Dynamic programming": [45],
+  "Linked structures": [48],
 };
 for (const l of levels)
   l.requires = l.i % 6 ? [l.i - 1] : after[wings[l.wing]].map((n) => n - 1);
