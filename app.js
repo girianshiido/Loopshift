@@ -1,4 +1,5 @@
-import { icon } from "./icons.js?v=1.0.0";
+import { icon } from "./icons.js?v=1.0.1";
+import { Soundtrack } from "./soundtrack.js?v=1.0.1";
 const $ = id => document.getElementById(id);
 let timer;
 export function notice(text) {
@@ -7,7 +8,12 @@ export function notice(text) {
   timer = setTimeout(() => $("notice").textContent = "", 3600);
 }
 
-let context, bed, effects, muted = false, lastCue = -1;
+let context, music, effects, loadingEffects, muted = false, lastCue = -1;
+let scene = "title";
+export function musicScene(next) {
+  scene = next;
+  if (music && !muted && !document.hidden) music.select(scene).catch(() => {});
+}
 try { muted = localStorage.getItem("loopshift-muted") === "1"; } catch {}
 const cues = { edit:[0,.30], TAKE:[2,.38], SEND:[4,.45], win:[6,1.3] };
 export function cue(key) {
@@ -27,25 +33,22 @@ function wake() {
     const Audio = window.AudioContext || window.webkitAudioContext;
     if (!Audio) return;
     try { context = new Audio(); } catch { return; }
+    music = new Soundtrack(context, decode);
+    music.preload();
   }
   if (context.state !== "running") context.resume().catch(() => {});
-  if (bed) return;
-  bed = true;
-  async function decode(file) {
-    const response = await fetch(file);
-    return context.decodeAudioData(await response.arrayBuffer());
+  music.select(scene).catch(() => {});
+  if (!effects && !loadingEffects) {
+    loadingEffects = decode("actions.mp3")
+      .then(buffer => { effects = buffer; })
+      .catch(() => {})
+      .finally(() => { loadingEffects = null; });
   }
-  decode("lab.mp3").then(buffer => {
-    const loop = context.createBufferSource();
-    loop.buffer = buffer;
-    loop.loop = true;
-    const gain = context.createGain();
-    gain.gain.setValueAtTime(0, context.currentTime);
-    gain.gain.linearRampToValueAtTime(.23, context.currentTime + 1.4);
-    loop.connect(gain).connect(context.destination);
-    loop.start();
-  }).catch(() => { bed = false; });
-  decode("actions.mp3").then(buffer => effects = buffer).catch(() => {});
+}
+async function decode(file) {
+  const response = await fetch(file);
+  if (!response.ok) throw Error("Audio unavailable");
+  return context.decodeAudioData(await response.arrayBuffer());
 }
 export function soundButtons() {
   for (const b of document.querySelectorAll("[data-sound]")) {
@@ -70,6 +73,7 @@ document.addEventListener("visibilitychange", () => {
   else if (context) wake();
 });
 soundButtons();
+if (!new URLSearchParams(location.search).has("preview")) wake();
 
 let prompt;
 const standalone = matchMedia("(display-mode: standalone)");

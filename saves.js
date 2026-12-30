@@ -1,4 +1,4 @@
-import { levels, available } from "./levels.js?v=1.0.0";
+import { levels, available } from "./levels.js?v=1.0.1";
 
 const key = "loopshift-campaigns";
 const legacy = "loopshift-v1";

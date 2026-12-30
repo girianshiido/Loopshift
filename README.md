@@ -1,6 +1,6 @@
 # Loopshift
 
-[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v1.0.0
+[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v1.0.1
 
 A programming puzzle game starring Milo, the last scientist on shift. Build a program by dragging blocks into the editor. Tap a table or line to bind a reference. Run the program, step through it in either direction or use the lightning bolt to check all batches instantly.
 
@@ -24,7 +24,7 @@ New game picks a free slot. Continue resumes the last game. Open Mission map →
 
 [Guest play](https://girianshiido.github.io/Loopshift/?guest) starts a separate unsaved session. [Practice](https://girianshiido.github.io/Loopshift/?practice) uses a temporary copy of the last campaign. Direct practice links respect the same gates.
 
-Install from the title screen. On iOS, use Safari → Share → Add to Home Screen. Let the first online load finish before playing offline. Update checks for new builds and lights up when one is ready. Sound starts after interaction. The speaker on the title screen or mission map toggles the AI-generated laboratory ambience and effects.
+Install from the title screen. On iOS, use Safari → Share → Add to Home Screen. Let the first online load finish before playing offline. Update checks for new builds and lights up when one is ready. The title and missions use distinct instrumental tracks with beat-aligned, sample-accurate loop points inside MP3 guard regions and a brief crossfade between scenes. Sound starts as soon as browser playback policy permits, typically after interaction. The speaker on the title screen or mission map toggles the two original AI-generated instrumental themes and the laboratory sound effects.
 
 ## Linked structures
 
