@@ -78,6 +78,12 @@ const solutions = [
   "LN SB LA -B Z18 LA +B H SC Lc N15 LC SB J3 IC SA J3 LA O",
   "T SD LN SB LA -B Z22 LA +B H SC Lc -D Z24 N19 LC SB J5 IC SA J5 LN J25 LC O",
   "LN SB DB LA -B Z23 LA +B H SC Lc SD IC Lc -D P20 DC SB J4 LC SA J4 LA O",
+  "La SB Lb O IA -N N1",
+  "T SB LA Sb IA J1",
+  "T SA SB LA O La SA -B N4 P4",
+  "LA SB Lb SB -A P3 N10 LA O IA -N N1",
+  "La N13 IC LA SB -N Xb SB -A Z13 LB J6 IA -N N1 LC O",
+  "La N14 SC LA -N Xc SB LC -A Z14 LB XC J5 IA -N N1 DA La +N Sa LA P17",
 ];
 const names = {
   H: "HALF",
@@ -280,9 +286,52 @@ console.log(
 
 // Exhaust every permutation up to six cells, including the two extremes,
 // and compare against an independent numeric oracle.
+import { cyclesOf, cycleDiagram } from "./cycles.js";
+const programs = solutions.slice(72, 78).map(parse);
+let orbitChecks = 0;
+function checkPermutation(p) {
+  const n = p.length;
+  const inv = [];
+  p.forEach((v, i) => (inv[v] = i));
+  const check = (index, details) => {
+    const t = { input: [], expected: [], cells: p, ...details };
+    const r = run(programs[index], levels[index + 72], t);
+    assert.ok(r.done, r.error);
+    assert.deepEqual(r.out, t.expected);
+    if (t.final)
+      assert.deepEqual(
+        p.map((_, i) => r.ram["@" + i]),
+        t.final,
+      );
+    orbitChecks++;
+  };
+  const cycles = cyclesOf(p);
+  assert.deepEqual(
+    cycles.flat().sort((a, b) => a - b),
+    p.map((_, i) => i),
+  );
+  const leaders = [];
+  for (const cycle of cycles) {
+    leaders.push(Math.min(...cycle));
+    for (let k = 0; k < cycle.length; k++) {
+      const i = cycle[k];
+      assert.equal(p[i], cycle[(k + 1) % cycle.length]);
+      check(2, {
+        input: [i],
+        expected: cycle.slice(k).concat(cycle.slice(0, k)),
+      });
+    }
+  }
+  check(0, { expected: p.map((j) => p[j]) });
+  check(1, { input: p, cells: p.map(() => null), final: inv, maxWrites: n });
+  check(3, { expected: leaders.sort((a, b) => a - b) });
+  check(4, { expected: [cycles.length], maxReads: 2 * n, maxWrites: n });
+  check(5, { final: inv, maxWrites: 2 * n });
+}
 let checks = 0;
 function permutations(a, k = 0) {
   if (k === a.length) {
+    checkPermutation(a.map((v) => v + 3));
     for (const i of [49, 51, 53]) {
       const target = [...a].sort((x, y) => (i === 51 ? y - x : x - y));
       const t = {
@@ -312,6 +361,36 @@ function permutations(a, k = 0) {
 for (let n = 1; n <= 6; n++)
   permutations(Array.from({ length: n }, (_, k) => k - 3));
 console.log(checks + " exhaustive sorting runs passed.");
+
+for (const level of levels.slice(72, 78)) {
+  for (const t of level.tests) {
+    const p = t.cells[0] === null ? t.input : t.cells;
+    const svg = cycleDiagram(p, 0, start(level, [], t));
+    assert.doesNotMatch(svg, /NaN|undefined|Infinity/);
+    assert.equal(svg.match(/<text /g).length, p.length);
+    assert.equal(svg.match(/marker-end=/g).length, p.length);
+  }
+}
+const census = levels[76],
+  censusBatch = census.tests[0];
+assert.match(
+  run(programs[4], census, {
+    ...censusBatch,
+    maxReads: censusBatch.maxReads - 1,
+  }).error,
+  /read limit/,
+);
+assert.match(
+  run(programs[4], census, {
+    ...censusBatch,
+    maxWrites: censusBatch.maxWrites - 1,
+  }).error,
+  /write limit/,
+);
+console.log(
+  orbitChecks +
+    " exhaustive permutation runs, cycle diagrams and access budgets passed.",
+);
 
 // Control-flow boundaries must remain observable while stepping backwards.
 const sandbox = {
@@ -383,8 +462,8 @@ console.log(
   "Stack bounds, return addresses, nested loops, recursion, rewind and progression passed.",
 );
 
-// All 66 previous routes must stay unchanged during development.
-const entries = [null, 6, 6, 6, 6, 9, 12, 6, 48, 6, 56, 45];
+// All 72 previous routes must stay unchanged during development.
+const entries = [null, 6, 6, 6, 6, 9, 12, 6, 48, 6, 56, 45, 48];
 for (const l of levels) {
   const prior = l.i % 6 === 0 ? entries[l.wing] : l.i;
   assert.deepEqual(l.requires, prior === null ? [] : [prior - 1]);
@@ -428,7 +507,7 @@ assert.equal(
 );
 assert.equal(run(parse("LA SA"), lookup, { ...single, maxReads: 0 }).reads, 0);
 let searches = 0;
-for (const l of levels.slice(66)) {
+for (const l of levels.slice(66, 72)) {
   const code = parse(solutions[l.i]);
   for (const t of l.tests) {
     const r = run(code, l, t);

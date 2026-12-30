@@ -1,6 +1,7 @@
-import { targets } from "./targets.js?v=0.6.0";
-import { grid, erase, put, size, gaps, closeGaps } from "./slots.js?v=0.6.0";
-import { levels, wings, readTree } from "./levels.js?v=0.6.0";
+import { cycleDiagram } from "./cycles.js?v=0.7.0";
+import { targets } from "./targets.js?v=0.7.0";
+import { grid, erase, put, size, gaps, closeGaps } from "./slots.js?v=0.7.0";
+import { levels, wings, readTree } from "./levels.js?v=0.7.0";
 import {
   start,
   step,
@@ -9,9 +10,9 @@ import {
   branches,
   memory,
   writable,
-} from "./engine.js?v=0.6.0";
-import { icon, help } from "./icons.js?v=0.6.0";
-import { display, travel } from "./scene.js?v=0.6.0";
+} from "./engine.js?v=0.7.0";
+import { icon, help } from "./icons.js?v=0.7.0";
+import { display, travel } from "./scene.js?v=0.7.0";
 const $ = (id) => document.getElementById(id);
 const dialog = document.querySelector("dialog"),
   article = document.querySelector("article");
@@ -72,7 +73,10 @@ function openLevel(i) {
   document.querySelector("h1").textContent = l.goal;
   $("blocks").innerHTML = l.ops.map((op) => block({ op }, true)).join("");
   $("blocks").scrollTop = $("scroll").scrollTop = 0;
-  reset();
+  $("cases").hidden = l.tests.length < 2;
+  $("cycleToggle").hidden = !l.permutation;
+  showCycles(false);
+  reset(l.tests[0]);
   save();
 }
 const colors = ["#73e6c0", "#ffbc80", "#b8a1fa", "#88c9fc", "#ff94ad"];
@@ -197,6 +201,14 @@ function registers(active) {
   const accessing = motion ? code[s.pc] : code[s.last];
   const pointer = accessing?.indirect ? accessing.table : null;
   const live = pointer ? s.ram[pointer] : null;
+  if (l.permutation && !$("cycles").hidden) {
+    const p = test.cells[0] === null ? test.input : test.cells;
+    $("cycles").innerHTML = cycleDiagram(
+      p,
+      live ?? (s.place.startsWith("@") ? Number(s.place.slice(1)) : null),
+      s,
+    );
+  }
   const direct =
     accessing && memory.includes(accessing.op) ? accessing.table : null;
   const groups = Object.keys(l.ram)
@@ -234,7 +246,36 @@ $("registers").onclick = (e) => {
   });
 };
 
+function showCycles(on) {
+  $("cycles").hidden = !on;
+  const toggle = $("cycleToggle");
+  toggle.setAttribute("aria-pressed", String(on));
+  toggle.title = on ? "Show laboratory" : "Show cycles";
+  toggle.setAttribute("aria-label", toggle.title);
+}
+$("cycleToggle").onclick = () => {
+  showCycles($("cycles").hidden);
+  update();
+};
+function selectCase(delta) {
+  if (pending || drag) return;
+  const tests = l.tests;
+  const i = delta
+    ? (tests.indexOf(test) + delta + tests.length) % tests.length
+    : 0;
+  reset(tests[i]);
+}
+$("prevCase").onclick = () => selectCase(-1);
+$("nextCase").onclick = () => selectCase(1);
+$("firstCase").onclick = () => selectCase(0);
 function update() {
+  const num = l.tests.indexOf(test) + 1;
+  $("firstCase").textContent = "Test " + num;
+  $("firstCase").title =
+    "Test " + num + " of " + l.tests.length + " · Return to first test";
+  $("cases").classList.toggle("failed", !!s.error);
+  for (const id of ["prevCase", "firstCase", "nextCase"])
+    $(id).disabled = !!pending;
   const active =
     fault >= 0
       ? fault
@@ -333,7 +374,7 @@ function pause() {
   playing = false;
   cancelAnimationFrame(frame);
 }
-function reset(t = l.tests[0]) {
+function reset(t = test) {
   pause();
   test = t;
   motion = pending = null;
@@ -632,7 +673,7 @@ function map() {
     })
     .join("");
   popup(
-    `<div class="mapTitle"><small>Loopshift · v0.6.0${practice ? " · Practice" : guest ? " · Guest" : ""}</small>
+    `<div class="mapTitle"><small>Loopshift · v0.7.0${practice ? " · Practice" : guest ? " · Guest" : ""}</small>
   <h2>Mission map <span>${count} / ${levels.length}</span></h2>
   <progress value="${count}" max="${levels.length}" aria-label="Completed missions"></progress></div><div class="paths">${tracks}</div>`,
     true,
@@ -695,14 +736,19 @@ $("hint").onclick = () =>
   );
 $("guide").onclick = () =>
   popup(
-    (l.readOnlyRack
-      ? "<small>Field guide</small><h2>Search</h2><p>The rack is read-only. Indices run from 0 to N − 1. N is the length.</p><p><b>LOAD A</b> reads a register for free. <b>LOAD [A]</b> reads the cell at index A. Each bracketed operand costs one read, even on a repeat visit. Gold indices show visited cells.</p>" +
-        (l.ops.includes("HALF")
-          ? "<p><b>HALF</b> rounds down. For a midpoint, add the two bounds and halve their sum.</p>"
-          : "")
-      : l.indexed
-        ? "<small>Field guide</small><h2>Indexed memory</h2><p>The numbered cells form a rack. N is the length. Indices run from 0 to N − 1.</p><p><b>LOAD A</b> reads the register. If A holds 2, <b>LOAD [A]</b> reads cell 2 and <b>STORE [A]</b> writes to cell 2. Brackets work with every memory block.</p><p>GOAL shows the required final rack. Green cells already match. OUT means send the results instead.</p>"
-        : "<small>Loopshift · Field guide</small><h2>Milo’s first shift</h2><p>The lab robots are on strike. Program Milo to handle each batch.</p><p>Drag to any row, or tap a blank row and then a block. Jumps can target empty rows. Execution skips gaps for free. Choose a table or a line when prompted. Tap a parameter to change it. On touchscreens, swipe to scroll or hold briefly before moving a line. Drag a line out to delete it.</p><p>IN shows the queue. Dashed OUT slots show the target. Solve every batch with the same code.</p>") +
+    (l.permutation
+      ? "<small>Field guide</small><h2>Permutations</h2><p>Each index from 0 to N − 1 has one destination p(i). Every destination occurs once. Follow the arrows until you return to your starting index. That path is a cycle. A loop from an index to itself counts as one cycle.</p><p>Tap the three connected dots to see the original cycles. The gold ring marks the active cell. Its displayed value follows any changes to the rack.</p><p><b>LOAD A</b> reads a register. <b>LOAD [A]</b> follows the link at index A. N is the length.</p>" +
+        (l.readOnlyRack
+          ? "<p>The rack is read-only.</p>"
+          : "<p>Only accesses to numbered cells count toward the limits. SWAP reads once and writes once.</p>")
+      : l.readOnlyRack
+        ? "<small>Field guide</small><h2>Search</h2><p>The rack is read-only. Indices run from 0 to N − 1. N is the length.</p><p><b>LOAD A</b> reads a register for free. <b>LOAD [A]</b> reads the cell at index A. Each bracketed operand costs one read, even on a repeat visit. Gold indices show visited cells.</p>" +
+          (l.ops.includes("HALF")
+            ? "<p><b>HALF</b> rounds down. For a midpoint, add the two bounds and halve their sum.</p>"
+            : "")
+        : l.indexed
+          ? "<small>Field guide</small><h2>Indexed memory</h2><p>The numbered cells form a rack. N is the length. Indices run from 0 to N − 1.</p><p><b>LOAD A</b> reads the register. If A holds 2, <b>LOAD [A]</b> reads cell 2 and <b>STORE [A]</b> writes to cell 2. Brackets work with every memory block.</p><p>GOAL shows the required final rack. Green cells already match. OUT means send the results instead.</p>"
+          : "<small>Loopshift · Field guide</small><h2>Milo’s first shift</h2><p>The lab robots are on strike. Program Milo to handle each batch.</p><p>Drag to any row, or tap a blank row and then a block. Jumps can target empty rows. Execution skips gaps for free. Choose a table or a line when prompted. Tap a parameter to change it. On touchscreens, swipe to scroll or hold briefly before moving a line. Drag a line out to delete it.</p><p>IN shows the queue. Dashed OUT slots show the target. Solve every batch with the same code.</p>") +
       (s.hasStack
         ? "<p><b>Stack</b> · The rightmost sample comes off first. Leave the stack empty when you finish. " +
           (l.conditions.includes("EMPTY")
@@ -712,6 +758,9 @@ $("guide").onclick = () =>
         : "") +
       (l.ops.includes("CALL")
         ? "<p><b>Procedures</b> · CALL saves the next line on a separate return stack. RET goes back there. Tables and samples are shared. Finish every call with RET. Use TAKE on empty IN in the main program to stop before the routine.</p><p>At a CALL, use ↷ or Shift + F10 to run to its return or the next breakpoint. For recursion, call the same entry again, up to 64 calls deep.</p>"
+        : "") +
+      (l.tests.length > 1
+        ? "<p>Use ‹ and › to change tests. Tap the test number for the first example. Edits keep the current test. Winning requires passing them all.</p>"
         : "") +
       "<p>× clears a block or closes a blank line. Use the arrows beside Undo to close all gaps. Delete and Backspace act on the row under the pointer.</p>" +
       "<p>Tap an occupied line number to pause before it. Tap again to remove the breakpoint.</p>" +

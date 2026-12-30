@@ -11,6 +11,7 @@ export const wings = [
   "Stacks",
   "Procedures",
   "Search",
+  "Permutations",
 ];
 export const levels = [];
 const io = "TAKE SEND",
@@ -1297,6 +1298,166 @@ search(
   },
 );
 
+// A permutation lists the destination of each index. Cover singleton,
+// identity, reversed, long-cycle and mixed-cycle cases at every size.
+function permutationSamples() {
+  const unique = new Map();
+  const add = (p) => unique.set(p.join(), [...p]);
+  let seed = 3187;
+  for (let n = 1; n <= 8; n++) {
+    const p = Array.from({ length: n }, (_, i) => i);
+    add(p);
+    add([...p].reverse());
+    add(p.map((i) => (i + 1) % n));
+    add(p.map((i) => (i + 2) % n));
+    for (let k = 0; k < 32; k++) {
+      for (let j = n - 1; j > 0; j--) {
+        seed = (seed * 16807) % 2147483647;
+        const pick = seed % (j + 1);
+        [p[pick], p[j]] = [p[j], p[pick]];
+      }
+      add(p);
+    }
+  }
+  return [...unique.values()];
+}
+const samples = permutationSamples();
+function permute(
+  name,
+  goal,
+  limit,
+  ops,
+  registers,
+  hint,
+  example,
+  batch,
+  readOnlyRack = false,
+) {
+  const tests = [],
+    seen = new Set();
+  for (const p of [example, ...samples]) {
+    const key = p.join();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    // Different starts matter for orbits, especially on fixed points.
+    for (const t of batch(p))
+      tests.push({ input: [], expected: [], cells: p, ...t });
+  }
+  const i = levels.length;
+  levels.push({
+    i,
+    wing: Math.floor(i / 6),
+    name,
+    goal,
+    limit,
+    ops: ops.split(" "),
+    indexed: true,
+    permutation: true,
+    readOnlyRack,
+    tests,
+    hint,
+    conditions: ["NEG", "ZERO", "POS"],
+    ram: { ...Object.fromEntries([...registers].map((k) => [k, 0])), N: null },
+  });
+}
+const inverse = (p) => p.map((_, i) => p.indexOf(i));
+function orbit(p, start) {
+  const cycle = [];
+  let i = start;
+  do {
+    cycle.push(i);
+    i = p[i];
+  } while (i !== start);
+  return cycle;
+}
+function leaders(p) {
+  const seen = new Set(),
+    result = [];
+  for (let i = 0; i < p.length; i++) {
+    if (seen.has(i)) continue;
+    result.push(i);
+    for (const j of orbit(p, i)) seen.add(j);
+  }
+  return result;
+}
+const follow = "LOAD STORE SEND INC SUB IF JUMP";
+permute(
+  "Double hop",
+  "Send p(p(i)) for each index i in order.",
+  9,
+  "LOAD STORE SEND INC SUB IF",
+  "AB",
+  "Cell i holds p(i). Load [A] into B, then read [B] for the second hop. Advance A after sending.",
+  [2, 4, 1, 0, 3],
+  (p) => [{ expected: p.map((j) => p[j]) }],
+  true,
+);
+permute(
+  "Return addresses",
+  "IN lists p in order. Write i into cell p(i).",
+  8,
+  "TAKE STORE LOAD INC JUMP",
+  "AB",
+  "A counts the inputs from zero. The next input is the destination B. Store A at [B], then advance A.",
+  [3, 0, 4, 2, 1],
+  (p) => [
+    {
+      input: p,
+      cells: p.map(() => null),
+      final: inverse(p),
+      maxWrites: p.length,
+    },
+  ],
+);
+permute(
+  "Orbit",
+  "Start at IN. Send the indices of its cycle once, starting there.",
+  13,
+  "TAKE " + follow,
+  "AB",
+  "Remember the start in B. Send A, then follow [A]. Finish just before you would send the start again.",
+  [3, 4, 0, 2, 1],
+  (p) => p.map((_, i) => ({ input: [i], expected: orbit(p, i) })),
+  true,
+);
+permute(
+  "Cycle leaders",
+  "Send the smallest index of each cycle, in ascending order.",
+  16,
+  follow,
+  "AB",
+  "Try each A in order. Follow its cycle with B. A smaller index rules A out. Returning to A without finding one makes A a leader.",
+  [4, 3, 2, 6, 5, 0, 1],
+  (p) => [{ expected: leaders(p) }],
+  true,
+);
+permute(
+  "Cycle census",
+  "Count the cycles. Use at most 2N reads and N writes.",
+  22,
+  follow + " SWAP",
+  "ABC",
+  "Scan with A. For each new cycle, increase C once and mark every visited cell with a negative value. SWAP [B] marks B and picks up its old destination in one step.",
+  [1, 3, 5, 0, 4, 2],
+  (p) => [
+    {
+      expected: [leaders(p).length],
+      maxReads: 2 * p.length,
+      maxWrites: p.length,
+    },
+  ],
+);
+permute(
+  "Turn the tide",
+  "Invert p in place. Use at most 2N writes.",
+  28,
+  exchange,
+  "ABC",
+  "Reverse each cycle one link at a time. If i points to j, SWAP i − N into cell j to recover its old successor. Skip negative cells on later scans. Finally add N back to every cell.",
+  [2, 4, 3, 0, 1, 5],
+  (p) => [{ final: inverse(p), maxWrites: 2 * p.length }],
+);
+
 // Display numbers, not save IDs. Retain the short development routes.
 const after = {
   Orientation: [],
@@ -1311,6 +1472,7 @@ const after = {
   Stacks: [6],
   Procedures: [56],
   Search: [45],
+  Permutations: [48],
 };
 for (const l of levels)
   l.requires = l.i % 6 ? [l.i - 1] : after[wings[l.wing]].map((n) => n - 1);

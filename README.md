@@ -1,12 +1,22 @@
 # Loopshift
 
-[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v0.6.0
+[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v0.7.0
 
 A programming puzzle game starring Milo, the last scientist on shift. Build a program by dragging blocks into the editor. Tap a table or line to bind a reference. Run the program, step through it in either direction or use the lightning bolt to check all batches instantly.
 
-There are 72 missions. Complete Orientation to open Arithmetic, Logic, Data handling, Sorting, Indexed memory and Stacks. Missions 09 and 12 open Sequences and Number theory. Complete Indexed memory (43–48) to open Array sorting (49–54). Full scan (45) opens Search (67–72). Finish Return to sender (56) to open Procedures (61–66). Drafts and progress stay in the current browser. [Guest play](https://girianshiido.github.io/Loopshift/?guest) starts a separate unsaved session.
+There are 78 missions. Complete Orientation to open Arithmetic, Logic, Data handling, Sorting, Indexed memory and Stacks. Missions 09 and 12 open Sequences and Number theory. Complete Indexed memory (43–48) to open Array sorting (49–54) and Permutations (73–78). Full scan (45) opens Search (67–72). Finish Return to sender (56) to open Procedures (61–66). Drafts and progress stay in the current browser. [Guest play](https://girianshiido.github.io/Loopshift/?guest) starts a separate unsaved session.
 
 [Practice mode](https://girianshiido.github.io/Loopshift/?practice) opens all missions in an isolated session. Append a mission number, e.g. [practice 67](https://girianshiido.github.io/Loopshift/?practice=67), to start there directly. The ordinary campaign keeps its 0.4 development prerequisites. Practice neither reads nor writes campaign saves.
+
+## Permutations
+
+[Practice 73](https://girianshiido.github.io/Loopshift/?practice=73) starts with two successive lookups. The following missions build an inverse from a stream, follow a single orbit, find cycle leaders, count cycles within a read budget, then invert a permutation in place with at most 2N writes. A fixed point counts as a cycle. All six missions use existing instructions.
+
+Tap the three connected dots to switch between the lab and the original cycles. The highlighted index follows Milo’s rack accesses. The value in the caption and the contents of his hand reflect the current step, even after a write. Rewind to inspect an earlier state.
+
+## Debugging
+
+Use ‹ and › to browse batches without changing the program or its breakpoints. Tap the test number to return to the example. A failing test stays selected while you edit, undo, reset or step. A successful run must still pass every test. Opening a mission starts with its example.
 
 ## Editing blank lines
 

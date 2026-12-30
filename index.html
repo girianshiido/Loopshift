@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#0b2031" />
     <title>Loopshift</title>
     <link rel="icon" href="icon.svg" />
-    <link rel="stylesheet" href="ui.css?v=0.6.0" />
+    <link rel="stylesheet" href="ui.css?v=0.7.0" />
   </head>
   <body>
     <main>
@@ -208,6 +208,44 @@
               </g>
             </svg>
           </div>
+          <div id="cycles" hidden></div>
+          <div id="cases" role="group" aria-label="Test cases" hidden>
+            <button
+              id="prevCase"
+              aria-label="Previous test"
+              title="Previous test"
+            >
+              ‹
+            </button>
+            <button
+              id="firstCase"
+              aria-label="First test"
+              title="Return to the first test"
+            ></button>
+            <button id="nextCase" aria-label="Next test" title="Next test">
+              ›
+            </button>
+          </div>
+          <button
+            id="cycleToggle"
+            hidden
+            aria-pressed="false"
+            aria-label="Show cycles"
+            title="Show cycles"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+            >
+              <path d="M5 14 Q4 7 10 5 M15 5 Q21 7 20 14 M17 19 Q12 22 7 19" />
+              <circle cx="12" cy="5" r="3" />
+              <circle cx="5" cy="17" r="3" />
+              <circle cx="19" cy="17" r="3" />
+            </svg>
+          </button>
         </div>
         <div id="registers" hidden></div>
         <div id="trays">
@@ -281,6 +319,6 @@
       <button id="close" aria-label="Close">×</button>
       <article></article>
     </dialog>
-    <script type="module" src="game.js?v=0.6.0"></script>
+    <script type="module" src="game.js?v=0.7.0"></script>
   </body>
 </html>

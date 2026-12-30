@@ -22,7 +22,7 @@ export function validate(code, level) {
             (!level.indexed || !memory.includes(c.op) || c.table === "N"))
             return fail("Choose an index register.");
         if (c.indirect && level.readOnlyRack && writable(c.op))
-            return fail("The search rack is read-only.");
+            return fail("The rack is read-only.");
         if (c.table === "N" && writable(c.op))
             return fail("N is read-only.");
         if (c.op === "IF" && !level.conditions.includes(c.cond || ""))
@@ -171,7 +171,7 @@ export function step(code, test, prev) {
                 (["ADD", "SUB"].includes(op) && typeof h !== "number")))
             return fail("Numbers only.");
         if (c.indirect && s.readOnlyRack && writable(op))
-            return fail("The search rack is read-only.");
+            return fail("The rack is read-only.");
         if (c.indirect && op !== "STORE") {
             if (test.maxReads !== undefined && s.reads >= test.maxReads)
                 return fail("Rack read limit reached (" + test.maxReads + ").");

@@ -52,7 +52,7 @@ export function validate(code: Line[], level: Rules) {
     )
       return fail("Choose an index register.");
     if (c.indirect && level.readOnlyRack && writable(c.op))
-      return fail("The search rack is read-only.");
+      return fail("The rack is read-only.");
     if (c.table === "N" && writable(c.op)) return fail("N is read-only.");
     if (c.op === "IF" && !level.conditions.includes(c.cond || ""))
       return fail("Choose a condition.");
@@ -202,7 +202,7 @@ export function step(code: Line[], test: Case, prev: State): State {
     )
       return fail("Numbers only.");
     if (c.indirect && s.readOnlyRack && writable(op))
-      return fail("The search rack is read-only.");
+      return fail("The rack is read-only.");
     if (c.indirect && op !== "STORE") {
       if (test.maxReads !== undefined && s.reads >= test.maxReads)
         return fail("Rack read limit reached (" + test.maxReads + ").");
