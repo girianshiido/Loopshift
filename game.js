@@ -319,7 +319,6 @@ function update() {
     row.classList.toggle("resumeAt", s.frames.at(-1)?.resume === i);
     row.classList.toggle("invalid", i === active && !!(fault >= 0 || s.error));
   }
-  if (active >= 0) visible(active);
   registers(active);
   $("play").innerHTML =
     icon(playing ? "pause" : "play") +
@@ -396,6 +395,8 @@ function update() {
       (test !== l.tests[0] ? '<button id="replay">Replay test</button>' : "");
   if (!storage) content += " Storage unavailable.";
   $("status").innerHTML = content;
+  // Status changes resize the scroll area, especially at a watchpoint.
+  if (active >= 0) visible(active);
   if ($("replay"))
     $("replay").onclick = () => {
       reset(test);
