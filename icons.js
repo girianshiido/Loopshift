@@ -1,4 +1,5 @@
 const icons = {
+  compact: "M4 10h16M4 14h16M12 2v5m-3-3 3 3 3-3M12 22v-5m-3 3 3-3 3 3",
   lock: "M5 10h14v11H5z M8 10V7a4 4 0 018 0v3 M12 14v3",
   PUSH: "M3 13h18v8H3z M12 2v8m-4-4 4 4 4-4 M7 17h10",
   POP: "M3 13h18v8H3z M12 10V2m-4 4 4-4 4 4 M7 17h10",

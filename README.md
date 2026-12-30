@@ -1,12 +1,18 @@
 # Loopshift
 
-[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v0.5.0
+[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v0.6.0
 
 A programming puzzle game starring Milo, the last scientist on shift. Build a program by dragging blocks into the editor. Tap a table or line to bind a reference. Run the program, step through it in either direction or use the lightning bolt to check all batches instantly.
 
 There are 72 missions. Complete Orientation to open Arithmetic, Logic, Data handling, Sorting, Indexed memory and Stacks. Missions 09 and 12 open Sequences and Number theory. Complete Indexed memory (43–48) to open Array sorting (49–54). Full scan (45) opens Search (67–72). Finish Return to sender (56) to open Procedures (61–66). Drafts and progress stay in the current browser. [Guest play](https://girianshiido.github.io/Loopshift/?guest) starts a separate unsaved session.
 
 [Practice mode](https://girianshiido.github.io/Loopshift/?practice) opens all missions in an isolated session. Append a mission number, e.g. [practice 67](https://girianshiido.github.io/Loopshift/?practice=67), to start there directly. The ordinary campaign keeps its 0.4 development prerequisites. Practice neither reads nor writes campaign saves.
+
+## Editing blank lines
+
+Click × beside a block to clear it. Click × beside a blank row to move everything below it up one line. Delete and Backspace work on the hovered row. The inward arrows beside Undo remove all gaps in a single undoable edit. These controls appear only where there is a gap before a block. Trailing rows stay available up to the mission limit.
+
+Jump targets and breakpoints move with their rows. If you remove a targeted blank row, its successor takes over as the target. An empty REPEAT body keeps one blank row so its start stays before the loop instruction. Undo and redo restore the layout and references.
 
 ## Search
 

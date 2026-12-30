@@ -1,6 +1,6 @@
-import { targets } from "./targets.js?v=0.5.0";
-import { grid, erase, put, size } from "./slots.js?v=0.5.0";
-import { levels, wings, readTree } from "./levels.js?v=0.5.0";
+import { targets } from "./targets.js?v=0.6.0";
+import { grid, erase, put, size, gaps, closeGaps } from "./slots.js?v=0.6.0";
+import { levels, wings, readTree } from "./levels.js?v=0.6.0";
 import {
   start,
   step,
@@ -9,9 +9,9 @@ import {
   branches,
   memory,
   writable,
-} from "./engine.js?v=0.5.0";
-import { icon, help } from "./icons.js?v=0.5.0";
-import { display, travel } from "./scene.js?v=0.5.0";
+} from "./engine.js?v=0.6.0";
+import { icon, help } from "./icons.js?v=0.6.0";
+import { display, travel } from "./scene.js?v=0.6.0";
 const $ = (id) => document.getElementById(id);
 const dialog = document.querySelector("dialog"),
   article = document.querySelector("article");
@@ -115,6 +115,8 @@ function render() {
   $("size").textContent = size(code) + " / " + l.limit;
   $("undo").disabled = !history.length;
   $("redo").disabled = !future.length;
+  const blanks = gaps(code);
+  $("compact").hidden = !blanks.size || !!pending;
   $("lines").innerHTML = Array.from({ length: l.limit }, (_, i) => {
     const c = code[i],
       target =
@@ -128,7 +130,16 @@ function render() {
         x.target != null &&
         code.findIndex((t) => t.id === x.target) <= i,
     ).length;
-    return `<div class="row${marked ? " marked" : ""}${cursor === i ? " selected" : ""}${target ? " target" : ""}" data-i="${i}"><span class="num${breaks.has(i) ? " stopHere" : ""}" title="Toggle breakpoint">${pad(i + 1)}</span>${c.op ? '<div style="width:' + Math.min(1.3, depth * 0.7) + 'em"></div>' + block(c) + '<button class="del" aria-label="Remove line ' + (i + 1) + '">×</button>' : '<div class="slot">' + (!i && !l.i ? "Drag a block here" : "") + "</div>"}</div>`;
+    const content = c.op
+      ? `<div style="width:${Math.min(1.3, depth * 0.7)}em"></div>${block(c)}`
+      : `<div class="slot">${!i && !l.i ? "Drag a block here" : ""}</div>`;
+    const gap = !pending && blanks.has(i);
+    const action = gap ? "Remove blank line" : "Remove line";
+    const cross =
+      c.op || gap
+        ? `<button class="del${gap ? " gap" : ""}" aria-label="${action} ${i + 1}" title="${action} ${i + 1}">×</button>`
+        : "";
+    return `<div class="row${marked ? " marked" : ""}${cursor === i ? " selected" : ""}${target ? " target" : ""}" data-i="${i}"><span class="num${breaks.has(c.id) ? " stopHere" : ""}" title="${c.op ? "Toggle breakpoint" : "Select line"}">${pad(i + 1)}</span>${content}${cross}</div>`;
   }).join("");
   $("world").classList.toggle(
     "choosing",
@@ -334,6 +345,10 @@ function reset(t = l.tests[0]) {
   display(s, t.input, true);
   render();
 }
+function pruneBreakpoints() {
+  for (const id of breaks)
+    if (!code.some((c) => c.id === id && c.op)) breaks.delete(id);
+}
 function edit(next, select = null) {
   if (!next || next.length > l.limit) {
     msg = '<span class="warn">Line limit reached.</span>';
@@ -344,7 +359,7 @@ function edit(next, select = null) {
   if (history.length > 150) history.shift();
   future = [];
   code = next;
-  for (const i of breaks) if (!code[i].op) breaks.delete(i);
+  pruneBreakpoints();
   reset();
   save();
   if (select) {
@@ -356,9 +371,15 @@ function change(i, fields) {
   edit(code.map((x, j) => (j === i ? { ...x, ...fields } : x)));
 }
 function remove(i) {
-  if (!code[i]?.op) return;
-  edit(erase(code, i));
-  hover = -1;
+  if (!code[i]) return;
+  if (code[i].op) edit(erase(code, i));
+  else {
+    if (pending) return;
+    const next = closeGaps(code, i);
+    if (next === code) return;
+    edit(next);
+  }
+  if (code[i].op) hover = -1;
 }
 function add(op, i = cursor, copy, insert = false) {
   if (i < 0) i = code.findIndex((c) => !c.op);
@@ -383,7 +404,7 @@ function undo(redo = false) {
   if (!src.length) return;
   dst.push(code);
   code = src.pop();
-  for (const i of breaks) if (!code[i].op) breaks.delete(i);
+  pruneBreakpoints();
   reset();
   save();
 }
@@ -501,7 +522,7 @@ function commit(next) {
   s = next;
   motion = null;
   display(s, test.input);
-  if (s.error || (!s.done && breaks.has(s.pc))) pause();
+  if (s.error || (!s.done && breaks.has(code[s.pc]?.id))) pause();
   if (s.done) conclude();
   else update();
 }
@@ -555,7 +576,7 @@ function stepOver() {
     !next.done &&
     !next.error &&
     next.frames.length > depth &&
-    !breaks.has(next.pc)
+    !breaks.has(code[next.pc]?.id)
   ) {
     timeline.push(s);
     s = next;
@@ -611,7 +632,7 @@ function map() {
     })
     .join("");
   popup(
-    `<div class="mapTitle"><small>Loopshift · v0.5.0${practice ? " · Practice" : guest ? " · Guest" : ""}</small>
+    `<div class="mapTitle"><small>Loopshift · v0.6.0${practice ? " · Practice" : guest ? " · Guest" : ""}</small>
   <h2>Mission map <span>${count} / ${levels.length}</span></h2>
   <progress value="${count}" max="${levels.length}" aria-label="Completed missions"></progress></div><div class="paths">${tracks}</div>`,
     true,
@@ -624,6 +645,7 @@ function map() {
 for (const id of [
   "map",
   "hint",
+  "compact",
   "undo",
   "redo",
   "stop",
@@ -691,6 +713,7 @@ $("guide").onclick = () =>
       (l.ops.includes("CALL")
         ? "<p><b>Procedures</b> · CALL saves the next line on a separate return stack. RET goes back there. Tables and samples are shared. Finish every call with RET. Use TAKE on empty IN in the main program to stop before the routine.</p><p>At a CALL, use ↷ or Shift + F10 to run to its return or the next breakpoint. For recursion, call the same entry again, up to 64 calls deep.</p>"
         : "") +
+      "<p>× clears a block or closes a blank line. Use the arrows beside Undo to close all gaps. Delete and Backspace act on the row under the pointer.</p>" +
       "<p>Tap an occupied line number to pause before it. Tap again to remove the breakpoint.</p>" +
       l.ops
         .map((op) => "<p><b>" + op + "</b> · " + help[op] + "</p>")
@@ -700,6 +723,23 @@ $("guide").onclick = () =>
 $("close").onclick = () => dialog.close();
 dialog.onclick = (e) => {
   if (e.target === dialog) dialog.close();
+};
+$("compact").onclick = () => {
+  const next = closeGaps(code);
+  if (next === code) return;
+  const anchor = Array.from($("lines").children).find(
+    (row, i) =>
+      code[i].op && row.offsetTop + row.offsetHeight > $("scroll").scrollTop,
+  );
+  const id = anchor && code[Number(anchor.dataset.i)].id;
+  edit(next);
+  visible(
+    Math.max(
+      0,
+      code.findIndex((c) => c.id === id),
+    ),
+  );
+  hover = -1;
 };
 $("undo").onclick = () => undo();
 $("redo").onclick = () => undo(true);
@@ -738,9 +778,10 @@ function lineClick(e) {
     return;
   }
   if (code[i].op && e.target.closest(".num") && !pending) {
-    if (breaks.has(i)) breaks.delete(i);
-    else breaks.add(i);
-    e.target.closest(".num").classList.toggle("stopHere", breaks.has(i));
+    const id = code[i].id;
+    if (breaks.has(id)) breaks.delete(id);
+    else breaks.add(id);
+    e.target.closest(".num").classList.toggle("stopHere", breaks.has(id));
     return;
   }
   const arg = e.target.closest(".arg")?.dataset.arg;
@@ -941,6 +982,6 @@ document.addEventListener("keydown", (e) => {
     add(code[hover].op, hover + 1, code[hover], true);
   } else if (k === "delete" || k === "backspace") {
     e.preventDefault();
-    if (!e.repeat) remove(hover);
+    if (!e.repeat) remove(hover >= 0 ? hover : cursor);
   }
 });

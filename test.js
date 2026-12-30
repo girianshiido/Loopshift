@@ -113,7 +113,7 @@ function parse(str) {
     target: Number(k === "R" ? rest.join("") : a + rest.join("")),
   }));
 }
-import { size, grid, put, erase } from "./slots.js";
+import { size, grid, put, erase, gaps, closeGaps } from "./slots.js";
 import { writeFileSync } from "node:fs";
 let count = 0;
 const targets = [];
@@ -123,8 +123,25 @@ for (const l of levels) {
   let total = 0;
   // Test all batches with an empty line before every instruction.
   const spaced = code.flatMap((c) => [{ id: -c.id, op: "" }, c]);
+  // Aim every control transfer at the blank before its destination,
+  // then collapse all gaps. The original executable targets must survive.
+  const addressed = spaced.map((c) =>
+    c.target > 0 && ["JUMP", "IF", "CALL", "REPEAT"].includes(c.op)
+      ? { ...c, target: -c.target }
+      : c,
+  );
+  const packed = closeGaps(addressed);
+  assert.deepEqual(packed.slice(0, code.length), code);
+  assert.equal(packed.length, spaced.length);
+  assert.equal(gaps(packed).size, 0);
+  assert.equal(new Set(packed.map((c) => c.id)).size, packed.length);
   for (const t of l.tests) {
     const result = run(code, l, t);
+    const compactResult = run(packed, { ...l, limit: packed.length }, t);
+    assert.ok(compactResult.done, l.name);
+    assert.equal(compactResult.steps, result.steps);
+    assert.deepEqual(compactResult.out, result.out);
+    assert.deepEqual(compactResult.ram, result.ram);
     assert.ok(result.done, JSON.stringify({ name: l.name, t, result }));
     assert.deepEqual(result.out, t.expected);
     total += result.steps;
@@ -445,4 +462,60 @@ for (let mask = 1; mask < 256; mask++) {
 console.log(
   searches +
     " exhaustive binary searches, read limits, read-only memory and legacy unlock paths passed.",
+);
+
+// Editing gaps never mutates the previous layout, even with non-sequential
+// IDs from an old save. A trailing exit address is still a valid blank.
+const example = grid(
+  [
+    { id: 12, op: "" },
+    { id: 50, op: "TAKE" },
+    { id: 9, op: "JUMP", target: 15 },
+    { id: 15, op: "" },
+    { id: 20, op: "" },
+    { id: 30, op: "SEND" },
+    { id: 44, op: "JUMP", target: 70 },
+    { id: 70, op: "" },
+  ],
+  10,
+);
+const before = structuredClone(example);
+assert.deepEqual([...gaps(example)], [0, 3, 4]);
+assert.equal(closeGaps(example, 1), example);
+assert.equal(closeGaps(example, 7), example);
+assert.equal(closeGaps(example, -1), example);
+assert.equal(gaps(grid([], 12)).size, 0);
+const shorter = closeGaps(example, 3);
+assert.deepEqual(
+  shorter.slice(0, 7).map((c) => c.id),
+  [12, 50, 9, 20, 30, 44, 70],
+);
+assert.equal(shorter[2].target, 20);
+assert.equal(shorter[5].target, 70);
+const packedExample = closeGaps(example);
+assert.equal(packedExample[1].target, 30);
+assert.equal(packedExample[3].target, packedExample[4].id);
+assert.equal(closeGaps(packedExample), packedExample);
+assert.deepEqual(example, before);
+for (const layout of [example, shorter, packedExample, closeGaps(shorter)]) {
+  const reloaded = grid(JSON.parse(JSON.stringify(layout)), 10);
+  assert.deepEqual(layout, reloaded);
+  assert.equal(size(layout), 4);
+  const result = run(reloaded, sandbox, batch);
+  assert.ok(result.done, result.error);
+  assert.equal(result.steps, 4);
+}
+const emptyLoop = grid([], 7);
+Object.assign(emptyLoop[4], { op: "REPEAT", n: 3, target: emptyLoop[1].id });
+const protectedLoop = closeGaps(emptyLoop);
+assert.equal(protectedLoop[1].op, "REPEAT");
+assert.equal(protectedLoop[1].target, protectedLoop[0].id);
+assert.equal(closeGaps(protectedLoop, 0), protectedLoop);
+assert.equal(
+  run(protectedLoop, sandbox, empty).steps,
+  run(emptyLoop, sandbox, empty).steps,
+);
+assert.ok(run(protectedLoop, sandbox, empty).done);
+console.log(
+  "Single and bulk gap removal, branch targets, empty loops and save round trips passed.",
 );

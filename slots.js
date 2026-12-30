@@ -11,6 +11,50 @@ export const size = (code) => code.reduce((n, c) => n + Number(!!c.op), 0);
 export function erase(code, i) {
   return code.map((c, k) => (k === i ? { op: "", id: c.id } : c));
 }
+// The trailing blank rows are spare capacity. Only offer removal where
+// something would move. Keep a legal start address for an empty REPEAT.
+export function gaps(code) {
+  const result = new Set();
+  const last = code.findLastIndex((row) => row.op);
+  for (let i = 0; i < last; i++) {
+    if (code[i].op) continue;
+    const next = code[i + 1];
+    if (next.op !== "REPEAT" || next.target !== code[i].id) result.add(i);
+  }
+  return result;
+}
+
+// Keep IDs on surviving rows, including unfilled jump destinations.
+// A reference to a deleted row lands on its first surviving successor.
+// Recycle the removed IDs at the bottom, preserving the mission's line cap.
+export function closeGaps(code, at = null) {
+  const blanks = gaps(code);
+  if (!blanks.size || (at !== null && !blanks.has(at))) return code;
+  const redirect = new Map(),
+    freed = [];
+  let next;
+  for (let i = code.length - 1; i >= 0; i--) {
+    const row = code[i];
+    // If an entire REPEAT body is blank, keep its one required anchor.
+    if (
+      blanks.has(i) &&
+      (at === null || at === i) &&
+      !(next.op === "REPEAT" && next.target === row.id)
+    ) {
+      redirect.set(row.id, next.id);
+      freed.push(row);
+    } else next = row;
+  }
+  const kept = code
+    .filter((row) => !redirect.has(row.id))
+    .map((row) =>
+      redirect.has(row.target)
+        ? { ...row, target: redirect.get(row.target) }
+        : row,
+    );
+  return kept.concat(freed.reverse());
+}
+
 // Dropping on a blank uses exactly that address. Insertion on a boundary
 // shifts only the contiguous run. Occupied targets follow their instruction,
 // while references to a blank continue to address the same numbered slot.

@@ -467,7 +467,42 @@ aside > small {
   min-width: 45%;
   justify-content: flex-start;
 }
+#compact[hidden] {
+  display: none;
+}
+#compact {
+  color: var(--mint);
+  background: #1b444a;
+}
+#compact:hover {
+  background: #29595c;
+}
+#editor {
+  container-type: inline-size;
+}
+@container (max-width: 235px) {
+  #editor header:has(#compact:not([hidden])) small {
+    display: none;
+  }
+}
+.del.gap {
+  color: #7692a7;
+  margin-left: 0;
+}
+.row .slot:has(+ .gap) {
+  margin-right: 0.1em;
+}
+.row:is(:hover, .selected) .gap,
+.del.gap:focus-visible {
+  color: var(--mint);
+}
+.del.gap:hover {
+  background: #214c51;
+  color: var(--mint);
+}
 .del {
+  min-height: 0;
+  height: calc(var(--row) - 4px);
   color: #88a5b6;
   margin-left: auto;
   font-size: 1.18em;
