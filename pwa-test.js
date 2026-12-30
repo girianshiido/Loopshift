@@ -57,6 +57,6 @@ for (const [url, bytes] of files) {
     assert.ok(await load(path), path);
   }
 }
-for (const file of ["soundtrack.js","title.mp3","lab.mp3","actions.mp3"])
+for (const file of ["soundtrack.js","title.mp3","lab.mp3","actions.mp3","arithmetic.mp3","logic.mp3","sorting.mp3","memory.mp3","advanced.mp3"])
   assert.ok(await load(file), file);
 console.log(files.size + " cached files, offline routes, icons and worker activation passed.");

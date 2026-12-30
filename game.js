@@ -1,8 +1,8 @@
-import { Trace, memoryView, watchHit } from "./trace.js?v=1.0.1";
-import { cycleDiagram, routeDiagram } from "./cycles.js?v=1.0.1";
-import { targets } from "./targets.js?v=1.0.1";
-import { grid, erase, put, size, gaps, closeGaps } from "./slots.js?v=1.0.1";
-import { levels, wings, readTree, available, missingWings } from "./levels.js?v=1.0.1";
+import { Trace, memoryView, watchHit } from "./trace.js?v=1.0.2";
+import { cycleDiagram, routeDiagram } from "./cycles.js?v=1.0.2";
+import { targets } from "./targets.js?v=1.0.2";
+import { grid, erase, put, size, gaps, closeGaps } from "./slots.js?v=1.0.2";
+import { levels, wings, readTree, available, missingWings } from "./levels.js?v=1.0.2";
 import {
   start,
   step,
@@ -11,15 +11,16 @@ import {
   branches,
   memory,
   writable,
-} from "./engine.js?v=1.0.1";
-import { icon, help } from "./icons.js?v=1.0.1";
-import { display, travel } from "./scene.js?v=1.0.1";
+} from "./engine.js?v=1.0.2";
+import { icon, help } from "./icons.js?v=1.0.2";
+import { display, travel } from "./scene.js?v=1.0.2";
 const $ = (id) => document.getElementById(id);
 const dialog = document.querySelector("dialog"),
   article = document.querySelector("article");
 const pad = (n) => String(n).padStart(2, "0");
-import { campaigns, fresh, imported, exported, resume } from "./saves.js?v=1.0.1";
-import { soundButtons, cue, notice, musicScene } from "./app.js?v=1.0.1";
+import { campaigns, fresh, imported, exported, resume } from "./saves.js?v=1.0.2";
+import { themeFor } from "./soundtrack.js?v=1.0.2";
+import { soundButtons, cue, notice, musicScene } from "./app.js?v=1.0.2";
 const params = new URLSearchParams(location.search);
 const practice = params.has("practice");
 const guest = practice || params.has("guest");
@@ -56,6 +57,7 @@ function openLevel(i) {
   breaks.clear();
   watched.clear();
   l = levels[i];
+  musicScene(themeFor(wings[l.wing]));
   data.at = i;
   code = grid(data.programs[i] || [], l.limit);
   history = [];
@@ -899,7 +901,6 @@ function enter(slot, create = false) {
   playLevel(resume(data));
 }
 function playLevel(index) {
-  musicScene("lab");
   onTitle = false;
   $("space").prepend($("stage"));
   $("title").hidden = true;

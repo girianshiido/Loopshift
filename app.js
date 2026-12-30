@@ -1,5 +1,5 @@
-import { icon } from "./icons.js?v=1.0.1";
-import { Soundtrack } from "./soundtrack.js?v=1.0.1";
+import { icon } from "./icons.js?v=1.0.2";
+import { Soundtrack } from "./soundtrack.js?v=1.0.2";
 const $ = id => document.getElementById(id);
 let timer;
 export function notice(text) {
@@ -73,6 +73,10 @@ document.addEventListener("visibilitychange", () => {
   else if (context) wake();
 });
 soundButtons();
+setInterval(() => {
+  if (music && context?.state === "running" && !muted && !document.hidden)
+    music.tick()?.catch(() => {});
+}, 250);
 if (!new URLSearchParams(location.search).has("preview")) wake();
 
 let prompt;
