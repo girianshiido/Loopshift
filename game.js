@@ -1,7 +1,16 @@
-import { levels, wings } from "./levels.js";
-import { start, step, run, validate, branches, memory } from "./engine.js";
-import { icon, help } from "./icons.js";
-import { display, travel } from "./scene.js?v=0.1.1";
+import { targets } from "./targets.js?v=0.2.0";
+import { grid, erase, put, size } from "./slots.js?v=0.2.0";
+import { levels, wings } from "./levels.js?v=0.2.0";
+import {
+  start,
+  step,
+  run,
+  validate,
+  branches,
+  memory,
+} from "./engine.js?v=0.2.0";
+import { icon, help } from "./icons.js?v=0.2.0";
+import { display, travel } from "./scene.js?v=0.2.0";
 const $ = (id) => document.getElementById(id);
 const dialog = document.querySelector("dialog"),
   article = document.querySelector("article");
@@ -21,7 +30,7 @@ let l,
   future = [],
   timeline = [],
   pending = null,
-  uid = 0,
+  cursor = -1,
   motion = null,
   frame,
   clock,
@@ -43,8 +52,7 @@ function openLevel(i) {
   dialog.close();
   l = levels[i];
   data.at = i;
-  code = data.programs[i] || [];
-  uid = Math.max(0, ...code.map((x) => x.id));
+  code = grid(data.programs[i] || [], l.limit);
   history = [];
   future = [];
   hover = -1;
@@ -89,12 +97,15 @@ function block(c, palette = false) {
   return `<button class="block" data-op="${op}" style="--tint:${color}" title="${help[op]}">${icon(op)}${op}${args}</button>`;
 }
 function render() {
-  $("size").textContent = code.length + " / " + l.limit;
+  $("size").textContent = size(code) + " / " + l.limit;
   $("undo").disabled = !history.length;
   $("redo").disabled = !future.length;
   $("lines").innerHTML = Array.from({ length: l.limit }, (_, i) => {
     const c = code[i],
-      target = pending?.kind === "target" && c;
+      target =
+        pending?.kind === "target" &&
+        (code[pending.i].op !== "REPEAT" || i < pending.i);
+    const marked = code.some((line) => line.target === c.id);
     const depth = code.filter(
       (x, k) =>
         x.op === "REPEAT" &&
@@ -102,7 +113,7 @@ function render() {
         x.target != null &&
         code.findIndex((t) => t.id === x.target) <= i,
     ).length;
-    return `<div class="row${target ? " target" : ""}" data-i="${i}"><span class="num">${pad(i + 1)}</span>${c ? '<div style="width:' + Math.min(1.3, depth * 0.7) + 'em"></div>' + block(c) + '<button class="del" aria-label="Remove line ' + (i + 1) + '">×</button>' : '<div class="slot">' + (!i && !l.i ? "Drag a block here" : "") + "</div>"}</div>`;
+    return `<div class="row${marked ? " marked" : ""}${cursor === i ? " selected" : ""}${target ? " target" : ""}" data-i="${i}"><span class="num">${pad(i + 1)}</span>${c.op ? '<div style="width:' + Math.min(1.3, depth * 0.7) + 'em"></div>' + block(c) + '<button class="del" aria-label="Remove line ' + (i + 1) + '">×</button>' : '<div class="slot">' + (!i && !l.i ? "Drag a block here" : "") + "</div>"}</div>`;
   }).join("");
   $("world").classList.toggle("choosing", pending?.kind === "table");
   update();
@@ -189,6 +200,7 @@ function update() {
       reset(test);
       play();
     };
+  if ($("score")) $("score").onclick = scores;
   if ($("next"))
     $("next").onclick = () => (l.i % 6 === 5 ? map() : openLevel(l.i + 1));
 }
@@ -200,7 +212,8 @@ function reset(t = l.tests[0]) {
   pause();
   test = t;
   motion = pending = null;
-  s = start(l);
+  s = start(l, code);
+  cursor = -1;
   timeline = [];
   msg = "";
   fault = -1;
@@ -208,7 +221,7 @@ function reset(t = l.tests[0]) {
   render();
 }
 function edit(next, select = null) {
-  if (next.length > l.limit) {
+  if (!next || next.length > l.limit) {
     msg = '<span class="warn">Line limit reached.</span>';
     update();
     return;
@@ -228,26 +241,26 @@ function change(i, fields) {
   edit(code.map((x, j) => (j === i ? { ...x, ...fields } : x)));
 }
 function remove(i) {
-  const c = code[i];
-  if (!c) return;
-  edit(
-    code
-      .filter((x) => x !== c)
-      .map((x) => (x.target === c.id ? { ...x, target: undefined } : x)),
-  );
+  if (!code[i]?.op) return;
+  edit(erase(code, i));
   hover = -1;
 }
-function add(op, i = code.length, copy) {
-  const c = { op, cond: l.conditions[0], n: 2, ...copy, id: ++uid };
+function add(op, i = cursor, copy, insert = false) {
+  if (i < 0) i = code.findIndex((c) => !c.op);
+  const c = { op, cond: l.conditions[0], n: 2, ...copy };
+  const placed = put(code, c, i, -1, insert);
+  if (!placed) {
+    edit(null);
+    return;
+  }
+  const { next, at } = placed;
   const mode = memory.includes(op)
     ? "table"
     : branches.includes(op)
       ? "target"
       : "";
-  const next = code.slice();
-  next.splice(i, 0, c);
-  edit(next, mode && !copy ? { kind: mode, i } : null);
-  visible(i);
+  edit(next, mode && !copy ? { kind: mode, i: at } : null);
+  visible(at);
 }
 function undo(redo = false) {
   const src = redo ? future : history,
@@ -294,6 +307,38 @@ function check() {
   }
   return true;
 }
+function stars(i) {
+  const record = data.solved[i];
+  if (!record) return "";
+  const [lines, steps] = targets[i];
+  const n = 1 + Number(record.size <= lines) + Number(record.steps <= steps);
+  return "★".repeat(n) + "☆".repeat(3 - n);
+}
+function scores() {
+  const best = data.solved[l.i];
+  const [lines, steps] = targets[l.i];
+  popup(`<small>Optimization · ${pad(l.i + 1)}</small><h2>${l.name} <strong class="stars">${stars(l.i)}</strong></h2>
+ <p>One star for solving the mission. Earn the other two independently, even with different programs.</p>
+ <table><thead><tr><th></th><th>Goal</th><th>Best</th></tr></thead><tbody>
+ <tr><th>Blocks</th><td>≤ ${lines}</td><td>${best?.size ?? "—"}</td></tr>
+ <tr><th>Steps</th><td>≤ ${steps}</td><td>${best?.steps ?? "—"}</td></tr></tbody></table>
+ <p>Steps count all ${l.tests.length} tests. Blank lines cost nothing.</p>
+ ${["shortest", "fastest"]
+   .filter((k) => best?.[k])
+   .map(
+     (k) =>
+       '<button class="restore" data-best="' + k + '">Load ' + k + "</button>",
+   )
+   .join("")}`);
+  article.querySelectorAll("[data-best]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        dialog.close();
+        edit(grid(best[b.dataset.best], l.limit));
+      }),
+  );
+}
+$("size").onclick = scores;
 function conclude() {
   pause();
   let cost = 0;
@@ -311,18 +356,13 @@ function conclude() {
   }
   const old = data.solved[l.i];
   data.solved[l.i] = {
-    size: Math.min(old?.size ?? Infinity, code.length),
+    shortest: size(code) <= (old?.size ?? Infinity) ? code : old.shortest,
+    fastest: cost <= (old?.steps ?? Infinity) ? code : old.fastest,
+    size: Math.min(old?.size ?? Infinity, size(code)),
     steps: Math.min(old?.steps ?? Infinity, cost),
   };
   save();
-  msg =
-    '<span class="success">✓ ' +
-    l.tests.length +
-    " tests passed · " +
-    code.length +
-    ' lines</span><button id="next">' +
-    (l.i % 6 === 5 ? "Mission map" : "Next →") +
-    "</button>";
+  msg = `<button id="score" class="stars" title="Optimization">${stars(l.i)}</button><span class="success">✓ ${l.tests.length} tests</span><button id="next">${l.i % 6 === 5 ? "Mission map" : "Next →"}</button>`;
   update();
 }
 function commit(next) {
@@ -402,7 +442,7 @@ function popup(html, atlas = false) {
 }
 function map() {
   popup(
-    "<small>Loopshift  ·  v0.1.1</small><h2>Mission map · " +
+    "<small>Loopshift  ·  v0.2.0</small><h2>Mission map · " +
       Object.keys(data.solved).length +
       " / " +
       levels.length +
@@ -412,20 +452,24 @@ function map() {
           (w, k) =>
             "<small>" +
             w +
+            (!k || unlocked(levels[k * 6])
+              ? ""
+              : " · unlock after " + pad(levels[k * 6].requires[0] + 1)) +
             '</small><div class="track">' +
             levels
               .filter((x) => x.wing === k)
               .map(
                 (x) =>
-                  `<button data-level="${x.i}" title="${x.name}" class="${data.solved[x.i] ? "cleared" : ""} ${l === x ? "here" : ""}" ${unlocked(x) ? "" : "disabled"}>${data.solved[x.i] ? "✓ " : ""}${pad(x.i + 1)}<span>${x.name}</span></button>`,
+                  `<button data-level="${x.i}" title="${x.name}" class="${data.solved[x.i] ? "cleared" : ""} ${l === x ? "here" : ""}" ${unlocked(x) ? "" : "disabled"}>${pad(x.i + 1)}${data.solved[x.i] ? '<strong class="stars">' + stars(x.i) + "</strong>" : ""}<span>${x.name}</span></button>`,
               )
               .join("") +
             "</div>",
         )
         .join("") +
-      "<small>Finish Orientation to open all four wings.</small>",
+      "<small>Tap the block count to see optimization goals.</small>",
     true,
   );
+  article.querySelector(".here")?.scrollIntoView({ block: "nearest" });
   article
     .querySelectorAll("button")
     .forEach((b) => (b.onclick = () => openLevel(+b.dataset.level)));
@@ -455,7 +499,7 @@ $("hint").onclick = () =>
   );
 $("guide").onclick = () =>
   popup(
-    "<small>Loopshift · Field guide</small><h2>Milo’s first shift</h2><p>The lab robots are on strike. Program Milo to handle each batch.</p><p>Drag or tap a block. Choose a table or a line when prompted. Tap a parameter to change it. On touchscreens, swipe to scroll or hold briefly before moving a line. Drag a line out to delete it.</p><p>IN shows the queue. Dashed OUT slots show the target. Solve every batch with the same code.</p>" +
+    "<small>Loopshift · Field guide</small><h2>Milo’s first shift</h2><p>The lab robots are on strike. Program Milo to handle each batch.</p><p>Drag to any row, or tap a blank row and then a block. Jumps can target empty rows. Execution skips gaps for free. Choose a table or a line when prompted. Tap a parameter to change it. On touchscreens, swipe to scroll or hold briefly before moving a line. Drag a line out to delete it.</p><p>IN shows the queue. Dashed OUT slots show the target. Solve every batch with the same code.</p>" +
       l.ops
         .map((op) => "<p><b>" + op + "</b> · " + help[op] + "</p>")
         .join("") +
@@ -517,6 +561,13 @@ function lineClick(e) {
     change(pending.i, { target: code[i].id });
     return;
   }
+  if (!code[i].op) {
+    const same = cursor === i;
+    if (pending || playing || s.steps || s.error) reset();
+    cursor = same ? -1 : i;
+    render();
+    return;
+  }
   const kind = arg;
   if (kind) choose(i, kind);
   else if (memory.includes(code[i].op)) choose(i, "table");
@@ -529,17 +580,27 @@ $("blocks").onclick = (e) => {
 };
 function clearMark() {
   document
-    .querySelectorAll(".above,.below")
-    .forEach((el) => el.classList.remove("above", "below"));
+    .querySelectorAll(".above,.below,.drop")
+    .forEach((el) => el.classList.remove("above", "below", "drop"));
 }
-function dropIndex(x, y) {
-  const r = $("scroll").getBoundingClientRect();
-  if (x < r.left || x > r.right || y < r.top || y > r.bottom) return -1;
-  for (let i = 0; i < code.length; i++) {
-    const a = $("lines").children[i].getBoundingClientRect();
-    if (y < a.top + a.height / 2) return i;
-  }
-  return code.length;
+function destination(x, y) {
+  const box = $("scroll").getBoundingClientRect();
+  if (x < box.left || x > box.right || y < box.top || y > box.bottom)
+    return null;
+  const rows = $("lines").children;
+  const first = rows[0].getBoundingClientRect();
+  const i = Math.max(
+    0,
+    Math.min(rows.length - 1, Math.floor((y - first.top) / first.height)),
+  );
+  if (!code[i].op) return { row: rows[i], mark: "drop", at: i, insert: false };
+  const after = y >= rows[i].getBoundingClientRect().top + first.height / 2;
+  return {
+    row: rows[i],
+    mark: after ? "below" : "above",
+    at: i + Number(after),
+    insert: true,
+  };
 }
 function moveDrag() {
   if (!drag?.ghost) return;
@@ -552,12 +613,8 @@ function moveDrag() {
   ghost.style.left = x + "px";
   ghost.style.top = y + "px";
   clearMark();
-  const i = dropIndex(x, y);
-  if (i >= 0) {
-    const rows = $("lines").children;
-    if (rows[i]) rows[i].classList.add("above");
-    else rows[i - 1]?.classList.add("below");
-  }
+  const target = destination(x, y);
+  if (target) target.row.classList.add(target.mark);
   drag.anim = requestAnimationFrame(moveDrag);
 }
 function endDrag() {
@@ -627,24 +684,22 @@ document.addEventListener("pointermove", (e) => {
 document.addEventListener("pointerup", (e) => {
   if (!drag || drag.id !== e.pointerId) return;
   const { ghost, i, op } = drag;
-  const to = dropIndex(e.clientX, e.clientY);
+  const to = destination(e.clientX, e.clientY);
   endDrag();
   if (!ghost) return;
+  if (!to) {
+    if (i >= 0) remove(i);
+    return;
+  }
   if (i < 0) {
-    if (to >= 0) add(op, to);
+    add(op, to.at, null, to.insert);
     return;
   }
-  if (to < 0) {
-    remove(i);
-    return;
-  }
-  const next = code.slice(),
-    [line] = next.splice(i, 1);
-  const j = to > i ? to - 1 : to;
-  next.splice(j, 0, line);
-  if (i !== j) {
-    edit(next);
-    visible(j);
+  if (to.row === $("lines").children[i]) return;
+  const placed = put(code, code[i], to.at, i, to.insert);
+  if (placed && placed.at !== i) {
+    edit(placed.next);
+    visible(placed.at);
   }
 });
 document.addEventListener(
@@ -667,6 +722,7 @@ document.addEventListener("keydown", (e) => {
   if (k === "escape") {
     endDrag();
     pending = null;
+    cursor = -1;
     render();
   } else if (drag) return;
   else if (k === " ") {
@@ -678,9 +734,9 @@ document.addEventListener("keydown", (e) => {
   } else if (ctrl && k === "z") {
     e.preventDefault();
     undo(e.shiftKey);
-  } else if (ctrl && k === "d" && code[hover]) {
+  } else if (ctrl && k === "d" && code[hover]?.op) {
     e.preventDefault();
-    add(code[hover].op, hover + 1, code[hover]);
+    add(code[hover].op, hover + 1, code[hover], true);
   } else if (k === "delete" || k === "backspace") {
     e.preventDefault();
     if (!e.repeat) remove(hover);

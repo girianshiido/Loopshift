@@ -1,10 +1,10 @@
 # Loopshift
 
-[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v0.1.1
+[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v0.2.0
 
 A programming puzzle game starring Milo, the last scientist on shift. Build a program by dragging blocks into the editor. Tap a table or line to bind a reference. Run the program, step through it in either direction or use the lightning bolt to check all batches instantly.
 
-Six introductory missions unlock four independent paths with six missions each. Progress and drafts are saved in the current browser.
+Six introductory missions unlock four independent paths with six missions each. Arithmetic missions 09 and 12 open two more wings, Sequences and Number theory, for a total of 42 missions. Progress and drafts are saved in the current browser.
 
 ## Development
 
@@ -17,6 +17,6 @@ Serve the root directory over HTTP. The game has no runtime dependencies. GitHub
 
 ## Execution rules
 
-TAKE replaces the accumulator. Reading from an empty queue ends the run. All inputs must be consumed and the entire output must match in order. REPEAT closes a counted block and includes the initial pass. Jumps use stable instruction IDs. A batch has a 4,000-step limit. Speed changes only playback.
+TAKE replaces the accumulator. Reading from an empty queue ends the run. All inputs must be consumed and the entire output must match in order. REPEAT closes a counted block and includes the initial pass. Drop onto a blank row or tap it before choosing a block. Jumps may point at empty rows. Execution advances to the next occupied row at no cost. Deletion leaves a gap. References to occupied lines follow moved instructions. A batch has a 4,000-step limit. Speed changes only playback.
 
-This first release covers the introductory campaign. More advanced wings, optimization medals, sound and offline installation are planned.
+Tap the block count to view size and total step targets and restore a best program. Stars for size and speed can be earned separately. The thresholds come from tested solutions, not a proof of optimality. After intentionally revising reference solutions or test data, regenerate thresholds with `node test.js --targets`.

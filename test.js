@@ -36,6 +36,18 @@ const solutions = [
   "T SA T SB -A N9 LB SA T SB -A N15 LB J16 LA O J1",
   network + "LB O J1",
   network + "LA O LB O LC O J1",
+  "T SA O DA P3 J1",
+  "T SA -A SB LA +B SB DA P5 LB O J1",
+  "T SB -B SA IA LA O LA +A SA DB P6 J1",
+  "T SA T SB LA O LA -B Z1 N13 DA J6 IA J6",
+  "T SC -C SA SB IB LA O LA +B XB SA DC P7 J1",
+  "T SA O LA -C Z1 LA -C -C P8 Z17 LA +A +A +C J2 SB LA -C -C SA IB LA P19 LB J2",
+  "T SA Z7 -B P4 N1 LA O J1",
+  "T SA T SB -B SC LA -B N13 SA IC J7 LC O LA O J1",
+  "T SA T SB LA -B Z15 N11 SA J5 LB -A SB J5 LA O J1",
+  "T SA SB LA -B P5 N10 LB O DB P4 J1",
+  "T SA SB DB LB -C Z13 LA -B P9 Z1 J4 LA O J1",
+  "T SA -A SB LA -C N11 SA IB J5 +C O LB P2 J1",
 ];
 const names = {
   T: "TAKE",
@@ -55,28 +67,45 @@ const names = {
   R: "REPEAT",
 };
 function parse(str) {
-  return str
-    .split(" ")
-    .map(([k, a, ...rest], i) => ({
-      op: names[k],
-      id: i + 1,
-      table: a,
-      cond: { P: "POS", Z: "ZERO", F: "LETTER", N: "NEG" }[k],
-      n: Number(a),
-      target: Number(k === "R" ? rest.join("") : a + rest.join("")),
-    }));
+  return str.split(" ").map(([k, a, ...rest], i) => ({
+    op: names[k],
+    id: i + 1,
+    table: a,
+    cond: { P: "POS", Z: "ZERO", F: "LETTER", N: "NEG" }[k],
+    n: Number(a),
+    target: Number(k === "R" ? rest.join("") : a + rest.join("")),
+  }));
 }
+import { size, grid, put, erase } from "./slots.js";
+import { writeFileSync } from "node:fs";
 let count = 0;
+const targets = [];
 for (const l of levels) {
   const code = parse(solutions[l.i]);
   assert.equal(validate(code, l), undefined, l.name + " " + code.length);
+  let total = 0;
+  // Test all batches with an empty line before every instruction.
+  const spaced = code.flatMap((c) => [{ id: -c.id, op: "" }, c]);
   for (const t of l.tests) {
     const result = run(code, l, t);
     assert.ok(result.done, JSON.stringify({ name: l.name, t, result }));
     assert.deepEqual(result.out, t.expected);
+    total += result.steps;
+    const sparseResult = run(spaced, { ...l, limit: spaced.length }, t);
+    assert.deepEqual(sparseResult.out, result.out);
+    assert.equal(sparseResult.steps, result.steps);
+    assert.equal(sparseResult.done, true);
     count++;
   }
+  targets.push([code.length, total]);
 }
+if (process.argv.includes("--targets"))
+  writeFileSync(
+    "targets.js",
+    "export const targets = " + JSON.stringify(targets) + ";\n",
+  );
+const stored = await import("./targets.js");
+assert.deepEqual(stored.targets, targets);
 assert.match(run(parse("J1"), levels[1], levels[1].tests[0]).error, /limit/);
 assert.match(run(parse("O"), levels[0], levels[0].tests[0]).error, /empty/);
 assert.match(run(parse("T O"), levels[1], levels[1].tests[0]).error, /left/);
@@ -85,3 +114,65 @@ const s = start(levels[2]);
 step(parse("T O"), levels[2].tests[0], s);
 assert.equal(s.read, 0);
 console.log(levels.length + " missions, " + count + " reference runs passed");
+const rules = {
+  ...levels[4],
+  limit: 12,
+  ops: levels[21].ops.concat("IF"),
+  conditions: ["POS"],
+};
+const batch = { input: [7], expected: [7] };
+let slots = grid([], 12);
+const fill = (i, op, extra = {}) => {
+  slots = put(slots, { op, ...extra }, i - 1).next;
+};
+fill(2, "TAKE");
+fill(3, "JUMP", { target: slots[7].id });
+fill(5, "TAKE");
+fill(10, "SEND");
+assert.equal(size(slots), 4);
+assert.equal(start(rules, slots).pc, 1);
+let cursor = step(slots, batch, start(rules, slots));
+cursor = step(slots, batch, cursor);
+assert.equal(cursor.pc, 9);
+assert.equal(cursor.steps, 2);
+assert.ok(run(slots, rules, batch).done);
+fill(8, "STORE", { table: "A" });
+assert.equal(run(slots, rules, batch).ram.A, 7);
+slots = erase(slots, 7);
+assert.equal(slots[2].target, slots[7].id);
+slots[2] = { ...slots[2], op: "IF", cond: "POS" };
+assert.equal(run(slots, rules, batch).steps, 3);
+slots = put(slots, slots[9], 7, 9).next;
+assert.ok(!slots[9].op && slots[7].op === "SEND");
+assert.ok(run(slots, rules, batch).done);
+fill(9, "JUMP", { target: slots[11].id });
+fill(11, "SEND");
+assert.ok(run(slots, rules, batch).done);
+const legacy = grid(
+  [
+    { id: 6, op: "TAKE" },
+    { id: 4, op: "SEND" },
+    { id: 19, op: "JUMP", target: 6 },
+  ],
+  8,
+);
+const shifted = put(
+  legacy,
+  { op: "JUMP", target: legacy[0].id },
+  0,
+  -1,
+  true,
+).next;
+assert.equal(shifted[3].target, shifted[1].id);
+assert.ok(run(shifted, rules, batch).done);
+assert.equal(validate(grid([], 8), rules).line, 0);
+const repeated = grid([], 8);
+repeated[2].op = "TAKE";
+repeated[4].op = "SEND";
+Object.assign(repeated[6], { op: "REPEAT", n: 3, target: repeated[0].id });
+const result = run(repeated, rules, { input: [4, 5, 6], expected: [4, 5, 6] });
+assert.ok(result.done);
+assert.equal(result.steps, 9);
+console.log(
+  "Blank targets, deletion, insertion, moves, limits, loops and legacy saves passed.",
+);

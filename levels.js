@@ -4,6 +4,8 @@ export const wings = [
   "Logic",
   "Data handling",
   "Sorting",
+  "Sequences",
+  "Number theory",
 ];
 export const levels = [];
 const io = "TAKE SEND",
@@ -46,7 +48,7 @@ function level(
   let seed = 83621 + i;
   const pick = (arr) => arr[(seed = (seed * 16807) % 2147483647) % arr.length];
   for (let k = 0; k < 32; k++) {
-    const n = i === 0 ? 1 : k < 3 ? 1 : 1 + pick([0, 1, 2, 3]);
+    const n = i === 0 || i === 35 ? 1 : k < 3 ? 1 : 1 + pick([0, 1, 2, 3]);
     let data = Array.from({ length: size * n }, () =>
       k < 3 ? pool[k % pool.length] : pick(pool),
     );
@@ -63,7 +65,11 @@ function level(
     tests,
     hint,
     conditions,
-    requires: !i ? [] : i % 6 ? [i - 1] : [5],
+    requires: !i
+      ? []
+      : i % 6
+        ? [i - 1]
+        : [wing === 5 ? 8 : wing === 6 ? 11 : 5],
   });
 }
 const pass = (x) => [x];
@@ -451,4 +457,180 @@ level(
   nums,
   (...a) => a.sort((x, y) => x - y),
   "Compare and exchange A/B, then B/C, then A/B. SWAP trades your held value for a table value.",
+);
+
+// Advanced wings branch directly from the relevant arithmetic prerequisite.
+const counters = flow + " INC DEC",
+  advanced = counters + " SWAP";
+const range = (n) => Array.from({ length: n }, (_, i) => i + 1);
+level(
+  "Launch sequence",
+  "Count down from each n to 1.",
+  8,
+  flow + " DEC",
+  A,
+  [4, 2],
+  1,
+  pos,
+  (n) => range(n).reverse(),
+  "DEC changes A and puts the new value in Milo’s paws. Stop before sending zero.",
+);
+level(
+  "Triangular",
+  "For each n, send 1 + 2 + … + n.",
+  14,
+  counters,
+  B,
+  [3, 5, 1],
+  1,
+  range(14),
+  (n) => [(n * (n + 1)) / 2],
+  "Use one table for the decreasing counter and one for the sum. Subtract a value from itself to reset the sum.",
+);
+level(
+  "Cell culture",
+  "For each n, send n terms of 1, 2, 4, 8, …",
+  15,
+  counters,
+  B,
+  [5, 3],
+  1,
+  pos,
+  (n) => range(n).map((k) => 2 ** (k - 1)),
+  "Reset one table to 1 for each run. Double it after sending a copy. Use the other table as a countdown.",
+);
+level(
+  "Staircase",
+  "Walk from a to b by ones. Include both ends.",
+  17,
+  counters,
+  B,
+  [2, -1, 3, 5],
+  2,
+  nums,
+  (a, b) =>
+    Array.from(
+      { length: Math.abs(a - b) + 1 },
+      (_, i) => a + i * Math.sign(b - a),
+    ),
+  "Send the current value first. Compare it with the destination to decide whether to step up, step down or take a new pair.",
+);
+level(
+  "Rabbit colony",
+  "For each n, send n Fibonacci terms starting at 0, 1.",
+  18,
+  advanced,
+  C,
+  [7, 3],
+  1,
+  range(12),
+  (n) => {
+    let a = 0,
+      b = 1;
+    return range(n).map(() => {
+      const term = a;
+      [a, b] = [b, a + b];
+      return term;
+    });
+  },
+  "Use C as a countdown. After sending a copy of A, compute A + B. SWAP with B leaves the old B in your paws.",
+);
+level(
+  "Hailstones",
+  "Send n through 1. Even → n/2, odd → 3n + 1.",
+  28,
+  advanced,
+  { ...B, C: 1 },
+  [6],
+  1,
+  pos,
+  (n) => {
+    const seq = [n];
+    while (n !== 1) {
+      n = n % 2 ? 3 * n + 1 : n / 2;
+      seq.push(n);
+    }
+    return seq;
+  },
+  "Keep C at 1. Test for 1 first. Check parity without changing A, then use B to count subtractions of two for even inputs.",
+);
+const naturals = range(24);
+level(
+  "Threefold",
+  "Send only multiples of 3, including zero.",
+  10,
+  flow,
+  { ...A, B: 3 },
+  [7, 0, 9, 13, 6],
+  1,
+  [0, ...naturals],
+  (n) => (n % 3 ? [] : [n]),
+  "Keep the original. Subtract 3 while positive and inspect the remainder. Zero is also a multiple.",
+);
+level(
+  "Quotient & remainder",
+  "For each (a, b), send ⌊a/b⌋ and then a mod b.",
+  19,
+  counters,
+  C,
+  [17, 5, 4, 9, 9, 3],
+  2,
+  naturals,
+  (a, b) => [Math.floor(a / b), a % b],
+  "Count successful subtractions in C. Keep the last nonnegative remainder on A and the divisor on B.",
+);
+function gcd(a, b) {
+  while (b) [a, b] = [b, a % b];
+  return a;
+}
+level(
+  "Common ground",
+  "Send the GCD of each positive pair.",
+  19,
+  flow,
+  B,
+  [18, 12, 7, 5],
+  2,
+  naturals,
+  (a, b) => [gcd(a, b)],
+  "Subtract the smaller from the larger. Repeat until the two values agree.",
+);
+level(
+  "Factor hunt",
+  "Send all positive divisors of each n, largest first.",
+  16,
+  counters,
+  B,
+  [12, 5],
+  1,
+  naturals,
+  (n) =>
+    range(n)
+      .filter((d) => n % d === 0)
+      .reverse(),
+  "Keep n on A and count B down from n. Repeated subtraction tests whether B divides A.",
+);
+level(
+  "Prime specimens",
+  "Send only prime numbers. All inputs are at least 2.",
+  18,
+  counters,
+  { ...B, C: 1 },
+  [2, 9, 17, 25, 11],
+  1,
+  range(30).map((n) => n + 1),
+  (n) => (range(n - 1).some((d) => d > 1 && n % d === 0) ? [] : [n]),
+  "Try divisors from n − 1 down to 2. Reject a sample as soon as one divides it. Reaching 1 proves primality.",
+);
+level(
+  "Bit by bit",
+  "Send each number in binary, lowest bit first. Zero → 0.",
+  19,
+  advanced,
+  { ...B, C: 2 },
+  [13, 0, 6],
+  1,
+  [0, ...range(31)],
+  (n) => n.toString(2).split("").reverse().map(Number),
+  "Divide by 2 using subtraction. Send the remainder and process the quotient until it vanishes.",
 );

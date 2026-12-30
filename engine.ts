@@ -17,10 +17,12 @@ export type Rules = {
 export const memory = ["STORE", "LOAD", "SWAP", "INC", "DEC", "ADD", "SUB"];
 export const branches = ["JUMP", "IF", "REPEAT"];
 export function validate(code: Line[], level: Rules) {
-  if (!code.length) return { line: 0, message: "Add an instruction first." };
+  if (!code.some((c) => c.op))
+    return { line: 0, message: "Add an instruction first." };
   if (code.length > level.limit)
     return { line: level.limit, message: "Line limit exceeded." };
   for (const [line, c] of code.entries()) {
+    if (!c.op) continue;
     const fail = (message: string) => ({ line, message });
     if (!level.ops.includes(c.op)) return fail("Unavailable instruction.");
     if (
@@ -38,9 +40,15 @@ export function validate(code: Line[], level: Rules) {
     }
   }
 }
-export function start(level: Rules) {
+// Normalize the instruction pointer once per transition. Blank rows are
+// addresses, not operations, even inside a counted loop.
+function executable(code: Line[], pc: number) {
+  while (pc < code.length && !code[pc].op) pc++;
+  return pc;
+}
+export function start(level: Rules, code: Line[] = []) {
   return {
-    pc: 0,
+    pc: executable(code, 0),
     steps: 0,
     read: 0,
     out: [] as Value[],
@@ -74,6 +82,7 @@ export function step(code: Line[], test: Case, prev: State): State {
     s.done = true;
     return s;
   }
+  s.pc = s.last = executable(code, s.pc);
   const c = code[s.pc];
   if (!c || (c.op === "TAKE" && s.read === input.length)) return finish();
   if (++s.steps > 4000) return fail("Step limit reached. Check your loops.");
@@ -153,14 +162,15 @@ export function step(code: Line[], test: Case, prev: State): State {
       break;
     case "REPEAT": {
       // End of a counted block. The first pass has already run.
-      const remaining = (s.loops[prev.pc] ?? c.n!) - 1;
+      const remaining = (s.loops[s.last] ?? c.n!) - 1;
       if (remaining) {
-        s.loops[prev.pc] = remaining;
+        s.loops[s.last] = remaining;
         s.pc = dest;
-      } else delete s.loops[prev.pc];
+      } else delete s.loops[s.last];
       break;
     }
   }
+  s.pc = executable(code, s.pc);
   for (const i of Object.keys(s.loops).map(Number)) {
     const from = code.findIndex((x) => x.id === code[i].target);
     if (s.pc < from || s.pc > i) delete s.loops[i];
@@ -170,7 +180,7 @@ export function step(code: Line[], test: Case, prev: State): State {
   return s.pc === code.length ? finish() : s;
 }
 export function run(code: Line[], level: Rules, test: Case) {
-  let s = start(level);
+  let s = start(level, code);
   const invalid = validate(code, level);
   if (invalid) return { ...s, error: invalid.message, last: invalid.line };
   while (!s.done && !s.error) s = step(code, test, s);

@@ -33,7 +33,7 @@ function bench(x, key, v) {
  <rect x="-89" y="-58" width="178" height="98" rx="24" fill="#365450" stroke="#253837" stroke-width="6"/>
  <rect x="-99" y="-95" width="198" height="74" rx="32" fill="#e1a15b" stroke="#624633" stroke-width="6"/>
  <rect class="surface" x="-99" y="-105" width="198" height="67" rx="30" fill="#ffe5ab" stroke="#705038" stroke-width="5"/>
- <text y="29" text-anchor="middle" fill="#fff4cc" font-size="58">${key}</text>${chip(v, 0, -118)}</g>`;
+ <text y="29" text-anchor="middle" fill="#fff4cc" font-size="58">${key}</text><g class="sample">${chip(v, 0, -118)}</g></g>`;
 }
 function doors(state, input) {
   const v = input[state.read];
@@ -78,7 +78,99 @@ function place(x, y, phase = 0) {
     "translate(" + facing * 74 + " " + (-66 - bob) + ") scale(.92)",
   );
 }
+const ease = (t) => t * t * (3 - 2 * t);
+const phase = (t, a, b) => ease(Math.max(0, Math.min(1, (t - a) / (b - a))));
+const transform = (node, value) => node.setAttribute("transform", value);
+function clearHands() {
+  el("transfer").replaceChildren();
+  el("arm").style.visibility = "";
+  el("held").style.opacity = "";
+  el("reach").removeAttribute("transform");
+  for (const node of el("benches").querySelectorAll(".sample"))
+    node.style.opacity = "";
+}
+
+// The sample on a bench is 100 scene units below Milo's feet.
+// Every pose is derived from the simulation clock so pausing freezes the gesture.
+function interact(s, next, op) {
+  const table = next.place,
+    incoming = s.ram[table];
+  const swap = op === "SWAP",
+    deposit = swap || op === "STORE";
+  const counter = op === "INC" || op === "DEC";
+  const pickup = swap || op === "LOAD" || counter;
+  const sample = el("benches").querySelector(
+    '[data-table="' + table + '"] .sample',
+  );
+  const layer = el("transfer");
+  layer.innerHTML = `
+ <ellipse id="pulse" cx="0" cy="142" rx="72" ry="19" fill="none" stroke="#fff9af" stroke-width="8"/>
+ <g id="armMotion" fill="none" stroke-linecap="round">
+ <path stroke="#51352a" stroke-width="33"/><path stroke="url(#coat)" stroke-width="24"/>
+ </g>
+ <g id="changed">${counter ? chip(next.ram[table], 0, 100) : ""}</g>
+ <g id="placing">${deposit ? chip(s.hand, 0, 0) : ""}</g>
+ <g id="lifting">${chip(counter ? next.hand : op === "STORE" ? null : incoming, 0, 0)}</g>
+ <ellipse id="paw" rx="15" ry="13" fill="#ffb897" stroke="#573724" stroke-width="4"/>`;
+  const arm = el("armMotion").children;
+  return (u) => {
+    const down = phase(u, 0.06, 0.55),
+      up = phase(u, 0.56, 0.98),
+      bend = down - up;
+    const touch = phase(u, 0.4, 0.59),
+      flash = Math.sin(Math.PI * phase(u, 0.43, 0.86));
+    const f = facing,
+      handX = 74 * f;
+    el("arm").style.visibility = "hidden";
+    transform(
+      el("reach"),
+      `translate(${-6 * bend} ${30 * bend}) rotate(${12 * bend} 0 -45)`,
+    );
+    const px = f * (-6 - 22 * bend),
+      py = -63 + 108 * bend;
+    const line = `M${f * (-42 + 2 * bend)} ${-69 + 21 * bend} Q${-55 * f} ${-24 + 50 * bend} ${px} ${py}`;
+    for (const path of arm) path.setAttribute("d", line);
+    transform(el("paw"), `translate(${px} ${py})`);
+    el("pulse").style.opacity = flash;
+    el("pulse").setAttribute("rx", 54 + 32 * touch);
+    if (deposit || counter) sample.style.opacity = swap ? 0 : 1 - touch;
+    if (counter) el("changed").style.opacity = touch;
+    // STORE leaves a copy in Milo's paws. SWAP takes two separate arcs.
+    if (deposit) {
+      const t = phase(u, 0.08, 0.61);
+      const bounce = 7 * Math.sin(Math.PI * phase(u, 0.61, 0.8));
+      transform(
+        el("placing"),
+        `translate(${handX * (1 - t) + f * 44 * Math.sin(Math.PI * t)} ${-66 + 166 * t - 24 * Math.sin(Math.PI * t) - bounce}) rotate(${f * 12 * Math.sin(Math.PI * t)}) scale(${0.92 + 0.08 * t})`,
+      );
+    }
+    if (op !== "STORE") {
+      const t = phase(u, swap ? 0.16 : 0.48, 0.96);
+      const arc = Math.sin(t * Math.PI);
+      const x = handX * t - (swap ? 92 : 28) * f * arc;
+      transform(
+        el("lifting"),
+        `translate(${x} ${100 - 166 * t - 31 * arc}) scale(${1 - 0.08 * t})`,
+      );
+      el("lifting").style.opacity = swap
+        ? 1
+        : phase(u, 0.42, 0.55) * (pickup ? 1 : 1 - phase(u, 0.78, 0.96));
+    }
+    const held = el("held");
+    if (swap) held.style.opacity = 0;
+    else if (pickup) held.style.opacity = 1 - phase(u, 0.05, 0.35);
+    else if (!deposit && u > 0.82) {
+      held.innerHTML = chip(next.hand, 0, 0);
+      transform(
+        held,
+        `translate(${handX} -66) scale(${0.92 + 0.12 * Math.sin(Math.PI * phase(u, 0.82, 1))})`,
+      );
+    }
+  };
+}
+
 export function display(s, input, reset = false) {
+  clearHands();
   if (reset) facing = 1;
   else if (s.place === "in") facing = -1;
   else if (s.place === "out") facing = 1;
@@ -101,8 +193,19 @@ export function travel(s, next, op) {
     [tx, ty] = positions[next.place];
   const distance = Math.hypot(tx - x, ty - y);
   if (tx !== x) facing = Math.sign(tx - x);
+  const atTable =
+    Object.hasOwn(s.ram, next.place) &&
+    !["IF", "JUMP", "REPEAT"].includes(op) &&
+    !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let gesture;
   const walk = distance * 1.25,
-    action = ["JUMP", "REPEAT", "IF"].includes(op) ? 260 : 410;
+    action = atTable
+      ? op === "SWAP"
+        ? 810
+        : 680
+      : ["JUMP", "REPEAT", "IF"].includes(op)
+        ? 260
+        : 410;
   return {
     duration: walk + action,
     draw(ms) {
@@ -113,6 +216,10 @@ export function travel(s, next, op) {
         y + (ty - y) * t + 14 * Math.sin(t * Math.PI),
         t === 1 ? 0 : ms / 48,
       );
+      if (atTable && u > 0) {
+        gesture ??= interact(s, next, op);
+        gesture(u);
+      }
       if (op === "SEND" && s.hand != null) {
         el("outShutter").style.transform =
           "scaleY(" + Math.max(0, 1 - ms / 220) + ")";

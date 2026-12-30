@@ -808,3 +808,78 @@ dialog.atlas {
     font-size: 0.64rem;
   }
 }
+.slot {
+  cursor: pointer;
+}
+.row.marked .num {
+  color: #d4beff;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.row.target .slot {
+  border-color: #b9a2fc;
+  cursor: crosshair;
+}
+.row.target:hover .slot,
+.row.selected .slot,
+.row.drop .slot {
+  border: 2px solid var(--mint);
+  background: #214c51;
+}
+.row.selected .num,
+.row.drop .num {
+  color: var(--mint);
+}
+.stars {
+  font-size: 0.87em;
+  color: #ffce76;
+  font-weight: 600;
+  white-space: nowrap;
+  letter-spacing: 0.025em;
+}
+#size {
+  cursor: pointer;
+  min-height: 2.1em;
+}
+#size:hover {
+  background: #356282;
+}
+article table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+}
+article td,
+article th {
+  padding: 0.55rem;
+  border-bottom: 1px solid var(--line);
+}
+.restore {
+  background: #245568;
+  margin-right: 0.6em;
+}
+.track button:disabled {
+  opacity: 1;
+  color: #839caf;
+  background: #193549;
+}
+.track button {
+  position: relative;
+}
+.track button strong {
+  font-size: 0.75em;
+}
+.track {
+  margin-bottom: 1rem;
+}
+@media (max-width: 480px) {
+  .track button strong {
+    font-size: 0.65em;
+  }
+  .track {
+    gap: 0.35rem;
+  }
+  dialog.atlas {
+    padding: 1.2rem 0.8rem;
+  }
+}
