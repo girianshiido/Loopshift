@@ -1,6 +1,6 @@
 # Loopshift
 
-[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v1.0.2
+[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v1.1.0
 
 A programming puzzle game starring Milo, the last scientist on shift. Build a program by dragging blocks into the editor. Tap a table or line to bind a reference. Run the program, step through it in either direction or use the lightning bolt to check all batches instantly.
 
@@ -15,8 +15,14 @@ Complete all six missions of each prerequisite wing. One star per mission is eno
 | Logic + Data handling | Sorting, Indexed memory, Stacks |
 | Sorting + Indexed memory | Array sorting, Search |
 | Sequences + Stacks | Procedures |
-| Sequences + Stacks + Indexed memory | Dynamic programming |
+| Sequences + Array sorting | Dynamic programming |
 | Array sorting + Search | Permutations, Linked structures |
+
+## Version 1.1.0 — curriculum audit
+
+The 90-mission campaign has nine redesigned challenges, signed parity, a faster Hailstones solution using HALF, longer search racks, precise insertion write budgets and more diverse streams. Number theory, Indexed memory and Array sorting now follow a revised teaching order. The map and Next button share that order; save IDs remain stable. Dynamic programming now requires Sequences and Array sorting.
+
+Old campaign completion is retained. Changed objectives start with a fresh editor, and prior code and scores are archived in the exported save. Compatible unchanged-objective drafts are retained and best programs are recertified against the updated cases if available. A previous-version clearance remains replayable; updated optimization stars require a new valid score. Import and export continue to accept the loopshift-1 format.
 
 ## Saves and installation
 
@@ -60,15 +66,15 @@ Jump targets and breakpoints move with their rows. If you remove a targeted blan
 
 ## Search
 
-Search uses a read-only rack and up to four writable registers A–D. Each indirect LOAD, ADD or SUB costs one rack read, even if the same index is used twice. The counter shows reads used out of the allowed total. Visited indices turn gold. HALF divides the held number by two and rounds down. It first appears in Midpoint (69).
+Search uses a read-only rack and up to four writable registers A–D. Each indirect LOAD, ADD or SUB costs one rack read, even if the same index is used twice. The counter shows reads used out of the allowed total. Visited indices turn gold. HALF divides the held number by two and rounds down. It first appears in Hailstones (36); Midpoint (69) applies it to indirect addressing.
 
 The six challenges cover first occurrence, detecting a descent in one pass, computing a midpoint, finding a sign boundary, looking up a key and locating a peak in a unimodal array. A sorted search has at most ⌈log₂(N + 1)⌉ reads. Summit allows 2⌈log₂ N⌉ for adjacent comparisons. The game checks behavior and cost, so any correct strategy within the limit can win.
 
 ## Indexed memory
 
-The rack has one to eight numbered cells. N holds its read-only length. Tap a memory block and choose a direct register such as A, or the bracketed operand [A]. For example, if A holds 2, LOAD A picks up 2 and LOAD [A] copies cell 2. Cell indices start at zero. STORE, LOAD, ADD, SUB, SWAP, INC and DEC resolve indirect operands at execution time. An invalid address stops the program on the offending line.
+Most racks have one to eight numbered cells. Advanced search tests also use twelve and sixteen cells. N holds its read-only length. Tap a memory block and choose a direct register such as A, or the bracketed operand [A]. For example, if A holds 2, LOAD A picks up 2 and LOAD [A] copies cell 2. Cell indices start at zero. STORE, LOAD, ADD, SUB, SWAP, INC and DEC resolve indirect operands at execution time. An invalid address stops the program on the offending line.
 
-GOAL specifies a required final rack. OUT specifies an output stream. The selection challenge caps array writes at 2(N − 1). The insertion challenge checks the sorted prefix before each new TAKE. Any program satisfying the objective and constraints on every test can pass.
+GOAL specifies a required final rack. OUT specifies an output stream. The selection challenge caps array writes at 2(N − 1). Make room allows at most two writes per displaced value. The online insertion challenge checks the sorted prefix before each new TAKE. Any program satisfying the objective and constraints on every test can pass.
 
 Tap an occupied line number to toggle a breakpoint. Continuous execution pauses on reaching that line. Single stepping and instant tests ignore breakpoints.
 

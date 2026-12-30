@@ -1,8 +1,8 @@
-import { Trace, memoryView, watchHit } from "./trace.js?v=1.0.2";
-import { cycleDiagram, routeDiagram } from "./cycles.js?v=1.0.2";
-import { targets } from "./targets.js?v=1.0.2";
-import { grid, erase, put, size, gaps, closeGaps } from "./slots.js?v=1.0.2";
-import { levels, wings, readTree, available, missingWings } from "./levels.js?v=1.0.2";
+import { Trace, memoryView, watchHit } from "./trace.js?v=1.1.0";
+import { cycleDiagram, routeDiagram } from "./cycles.js?v=1.1.0";
+import { targets } from "./targets.js?v=1.1.0";
+import { grid, erase, put, size, gaps, closeGaps } from "./slots.js?v=1.1.0";
+import { levels, wings, readTree, available, missingWings, wingLevels, missionOrder, nextMission } from "./levels.js?v=1.1.0";
 import {
   start,
   step,
@@ -11,16 +11,16 @@ import {
   branches,
   memory,
   writable,
-} from "./engine.js?v=1.0.2";
-import { icon, help } from "./icons.js?v=1.0.2";
-import { display, travel } from "./scene.js?v=1.0.2";
+} from "./engine.js?v=1.1.0";
+import { icon, help } from "./icons.js?v=1.1.0";
+import { display, travel } from "./scene.js?v=1.1.0";
 const $ = (id) => document.getElementById(id);
 const dialog = document.querySelector("dialog"),
   article = document.querySelector("article");
 const pad = (n) => String(n).padStart(2, "0");
-import { campaigns, fresh, imported, exported, resume } from "./saves.js?v=1.0.2";
-import { themeFor } from "./soundtrack.js?v=1.0.2";
-import { soundButtons, cue, notice, musicScene } from "./app.js?v=1.0.2";
+import { campaigns, fresh, imported, exported, resume } from "./saves.js?v=1.1.0";
+import { themeFor } from "./soundtrack.js?v=1.1.0";
+import { soundButtons, cue, notice, musicScene } from "./app.js?v=1.1.0";
 const params = new URLSearchParams(location.search);
 const practice = params.has("practice");
 const guest = practice || params.has("guest");
@@ -67,7 +67,7 @@ function openLevel(i) {
     (practice ? "Practice · " : guest ? "Guest · " : "") +
     wings[l.wing] +
     "  /  " +
-    pad(i + 1) +
+    pad(l.number) +
     "   ·   " +
     l.name;
   document.querySelector("h1").textContent = l.goal;
@@ -78,6 +78,7 @@ function openLevel(i) {
   $("memoryToggle").hidden = !l.indexed;
   setView("lab");
   reset(l.tests[0]);
+  if (data.solved[l.i]?.legacy) { msg = "Revised mission · replay for updated stars."; update(); }
   save();
 }
 const colors = ["#73e6c0", "#ffbc80", "#b8a1fa", "#88c9fc", "#ff94ad"];
@@ -401,7 +402,7 @@ function update() {
     };
   if ($("score")) $("score").onclick = scores;
   if ($("next"))
-    $("next").onclick = () => (l.i % 6 === 5 || !unlocked(levels[l.i + 1]) ? map() : openLevel(l.i + 1));
+    $("next").onclick = () => (!unlocked(nextMission(l)) ? map() : openLevel(nextMission(l).i));
 }
 function pause() {
   playing = false;
@@ -529,15 +530,17 @@ function check() {
 function stars(i) {
   const record = data.solved[i];
   if (!record) return "";
+  if (record.legacy) return "★☆☆";
   const [lines, steps] = targets[i];
   const n = 1 + Number(record.size <= lines) + Number(record.steps <= steps);
   return "★".repeat(n) + "☆".repeat(3 - n);
 }
 function scores() {
-  const best = data.solved[l.i];
+  const saved = data.solved[l.i];
+  const best = saved?.legacy ? undefined : saved;
   const [lines, steps] = targets[l.i];
-  popup(`<small>Optimization · ${pad(l.i + 1)}</small><h2>${l.name} <strong class="stars">${stars(l.i)}</strong></h2>
- <p>One star for solving the mission. Earn the other two independently, even with different programs.</p>
+  popup(`<small>Optimization · ${pad(l.number)}</small><h2>${l.name} <strong class="stars">${stars(l.i)}</strong></h2>
+ <p>${saved?.legacy ? "Cleared in an earlier version. Replay to earn the updated optimization stars. Your previous program is preserved in the exported save." : "One star for solving the mission. Earn the other two independently, even with different programs."}</p>
  <table><thead><tr><th></th><th>Goal</th><th>Best</th></tr></thead><tbody>
  <tr><th>Blocks</th><td>≤ ${lines}</td><td>${best?.size ?? "—"}</td></tr>
  <tr><th>Steps</th><td>≤ ${steps}</td><td>${best?.steps ?? "—"}</td></tr></tbody></table>
@@ -582,7 +585,8 @@ function conclude() {
     cost += result.steps;
   }
   cue("win");
-  const old = data.solved[l.i];
+  const previous = data.solved[l.i];
+  const old = previous?.legacy ? undefined : previous;
   data.solved[l.i] = {
     shortest: size(code) <= (old?.size ?? Infinity) ? code : old.shortest,
     fastest: cost <= (old?.steps ?? Infinity) ? code : old.fastest,
@@ -594,7 +598,7 @@ function conclude() {
   update();
 }
 function completion() {
-  return `<button id="score" class="stars" title="Optimization">${stars(l.i)}</button><span class="success">✓ ${l.tests.length} tests</span><button id="next">${l.i % 6 === 5 || !unlocked(levels[l.i + 1]) ? "Mission map" : "Next →"}</button>`;
+  return `<button id="score" class="stars" title="Optimization">${stars(l.i)}</button><span class="success">✓ ${l.tests.length} tests</span><button id="next">${!unlocked(nextMission(l)) ? "Mission map" : "Next →"}</button>`;
 }
 function commit(next) {
   if (!next.error && next.steps > s.steps) cue(code[s.pc]?.op);
@@ -695,7 +699,7 @@ function map() {
   const count = levels.filter((x) => data.solved[x.i]).length;
   const tracks = wings
     .map((name, k) => {
-      const group = levels.filter((x) => x.wing === k);
+      const group = wingLevels[k];
       const first = group[0];
       const missing = missingWings(k, data.solved);
       const locked = !group.some(unlocked);
@@ -704,14 +708,15 @@ function map() {
       const dots = group
         .map((x) => {
           const done = !!data.solved[x.i];
+          const revised = data.solved[x.i]?.legacy;
           const active = unlocked(x);
-          return `<button data-level="${x.i}" aria-label="${pad(x.i + 1)} ${x.name}" title="${x.name}" class="${done ? "cleared" : active ? "ready" : ""} ${l === x ? "here" : ""}" ${active ? "" : "disabled"}>
-      <span class="address">${pad(x.i + 1)}${done ? '<strong class="stars">' + stars(x.i) + "</strong>" : ""}</span>
+          return `<button data-level="${x.i}" aria-label="${pad(x.number)} ${x.name}" title="${x.name}${revised ? " · Revised mission, replay recommended" : ""}" class="${done ? "cleared" : active ? "ready" : ""} ${l === x ? "here" : ""}" ${active ? "" : "disabled"}>
+      <span class="address">${pad(x.number)}${done ? '<strong class="stars">' + stars(x.i) + "</strong>" : ""}</span>
       <span class="missionName">${x.name}</span></button>`;
         })
         .join("");
       return `<section class="wing ${locked ? "locked" : ""} ${here ? "current" : ""}"><div class="wingName"><span>${name}</span>
-    <small>${locked ? pad(first.i + 1) + " – " + pad(first.i + 6) : complete + " / 6"}</small></div>
+    <small>${locked ? pad(first.number) + " – " + pad(first.number + 5) : complete + " / 6"}</small></div>
     <div>${missing.length && !group.every(x => data.solved[x.i]) ? '<div class="gate">' + icon("lock") + " Finish " + missing.join(" + ") + "</div>" : ""}
     ${locked ? "" : '<div class="track">' + dots + "</div>"}</div></section>`;
     })
@@ -776,7 +781,7 @@ function treeHint() {
 $("hint").onclick = () =>
   popup(
     "<small>Lab note " +
-      pad(l.i + 1) +
+      pad(l.number) +
       "</small><h2>" +
       l.name +
       "</h2><p>" +
@@ -986,7 +991,7 @@ $("newGame").onclick = () => enter(book.slots.indexOf(null), true);
 $("saves").onclick = () => manage();
 if (guest) {
   data = practice && book.slots[book.last] || fresh(0);
-  const entry = Number(params.get("practice")) - 1;
+  const entry = missionOrder[Number(params.get("practice")) - 1]?.i;
   playLevel(unlocked(levels[entry]) ? entry : resume(data));
   if (practice && !unlocked(levels[entry])) map();
 } else {

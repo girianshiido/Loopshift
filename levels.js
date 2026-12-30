@@ -57,9 +57,10 @@ function level(
   const pick = (arr) => arr[(seed = (seed * 16807) % 2147483647) % arr.length];
   for (let k = 0; k < 32; k++) {
     const n = i === 0 || i === 35 ? 1 : k < 3 ? 1 : 1 + pick([0, 1, 2, 3]);
-    let data = Array.from({ length: size * n }, () =>
-      k < 3 ? pool[k % pool.length] : pick(pool),
-    );
+    let data = Array.from({ length: size * n }, (_, j) => {
+      const field = Array.isArray(pool[0]) ? pool[j % size] : pool;
+      return k < 3 ? field[k % field.length] : pick(field);
+    });
     add(data);
   }
   levels.push({
@@ -76,6 +77,7 @@ function level(
   });
 }
 const pass = (x) => [x];
+const rangeSigned = n => Array.from({ length: 2 * n + 1 }, (_, i) => i - n);
 level(
   "First day",
   "Move the sample from IN to OUT.",
@@ -241,29 +243,29 @@ level(
   "Jump to SEND on zero. Otherwise jump back to TAKE.",
 );
 level(
-  "Lost mail",
-  "Deliver letters only.",
-  6,
+  "Mixed dispatch",
+  "Send letters and strictly positive numbers. Discard all other samples.",
+  7,
   loop + " IF",
   {},
-  [3, "L", -1, "A", "B"],
+  [3, "L", -1, 0, "A", -5],
   1,
   mixed,
-  (x) => (typeof x === "string" ? [x] : []),
-  "Tap the IF condition to change it.",
-  ["LETTER", "ZERO"],
+  (x) => typeof x === "string" || x > 0 ? [x] : [],
+  "Two different conditions can jump to the same SEND.",
+  ["LETTER", "POS"],
 );
 level(
-  "Strictly positive",
-  "Send only positive numbers.",
-  6,
-  loop + " IF",
-  {},
+  "Sign report",
+  "Send −1, 0 or 1 for the sign of each number.",
+  12,
+  loop + " IF LOAD",
+  { A: -1, B: 0, C: 1 },
   [0, -3, 4, 8, -2],
   1,
   nums,
-  (x) => (x > 0 ? [x] : []),
-  "Skip both zero and negative numbers.",
+  (x) => [Math.sign(x)],
+  "Test NEG and ZERO, then load the correct constant. A jump can join the three paths at SEND.",
   ["NEG", "ZERO"],
 );
 level(
@@ -292,27 +294,28 @@ level(
 );
 level(
   "Odd one out",
-  "Send 0 for even numbers and 1 for odd numbers.",
+  "Send 0 for even integers and 1 for odd integers.",
   10,
   flow,
   { A: 2 },
-  [0, 5, 6, 9],
+  [-5, 0, 5, -6, 9],
   1,
-  [0, ...pos],
-  (x) => [x % 2],
-  "The inputs are nonnegative. Subtract two at a time until you go below zero.",
+  [...rangeSigned(9)],
+  (x) => [Math.abs(x) % 2],
+  "Subtract two for a nonnegative input until it is negative. Add two to any negative value until it reaches 0 or 1.",
 );
 level(
-  "Second opinion",
-  "Send only the second item of each pair.",
-  4,
-  loop,
-  {},
-  ["X", "M", "X", "I", "X", "L", "X", "O"],
-  2,
-  mixed,
-  (x, y) => [y],
-  "TAKE replaces the previous item, even if it is still in your paws.",
+  "Choose a parcel",
+  "Read (a, b, flag). Send a if flag = 0, otherwise b. Flags are 0 or 1.",
+  12,
+  copy + " IF",
+  B,
+  ["X", "M", 0, 7, "L", 1, -3, 0, 0],
+  3,
+  [mixed, mixed, bits],
+  (a, b, flag) => [flag ? b : a],
+  "Save both parcels. The third sample selects which table to load.",
+  ["ZERO"],
 );
 level(
   "Backwards",
@@ -327,16 +330,16 @@ level(
   "Save the first two samples. Send the third immediately.",
 );
 level(
-  "Rotation",
-  "Turn each (a, b, c) into (b, c, a).",
-  10,
+  "Interleave",
+  "Turn each (a, b, c, d, e, f) into (a, d, b, e, c, f).",
+  19,
   copy,
-  A,
-  [3, 4, 5, 7, 8, 9],
-  3,
-  nums,
-  (x, y, z) => [y, z, x],
-  "Delay the first sample until after the next two.",
+  B,
+  [1, 2, 3, "A", "B", "C", 4, 5, 6, 7, 8, 9],
+  6,
+  mixed,
+  (a, b, c, d, e, f) => [a, d, b, e, c, f],
+  "Send a immediately. Save b and c while reading the second packet.",
 );
 level(
   "Triplicate",
@@ -351,16 +354,16 @@ level(
   "Put REPEAT after LOAD and SEND. Set it to 3× starting at LOAD. The first pass counts.",
 );
 level(
-  "Field notes",
-  "Send the first of every five samples.",
-  6,
-  loop + " REPEAT",
-  {},
-  [4, 3, 2, 1, 7, 9, 8, 6, 5, 0],
-  5,
-  nums,
-  (x) => [x],
-  "Send once, then use REPEAT to skip the next four items.",
+  "Batch copies",
+  "For each packet of four, send the first three samples twice each. Discard the fourth.",
+  8,
+  copy + " REPEAT",
+  A,
+  [1, "A", 3, 9, "B", 2, 4, 0],
+  4,
+  mixed,
+  (a, b, c) => [a, a, b, b, c, c],
+  "Nest a 2× repeat of LOAD and SEND inside a 3× repeat of the whole copy routine. TAKE the fourth sample without sending it.",
 );
 level(
   "Run lengths",
@@ -440,14 +443,14 @@ level(
 level(
   "Middle ground",
   "Send the median of each group of three.",
-  29,
+  26,
   sort,
   C,
   [8, 2, 6, 1, 9, 0],
   3,
   nums,
   (...a) => [a.sort((x, y) => x - y)[1]],
-  "Order A and B, then B and C. The larger of A and B is now the median.",
+  "Order A and B first. Compare C with B; if C is below B, compare it with A. Only the median needs to be sent.",
 );
 level(
   "Sorting network",
@@ -468,37 +471,37 @@ const counters = flow + " INC DEC",
 const range = (n) => Array.from({ length: n }, (_, i) => i + 1);
 level(
   "Launch sequence",
-  "Count down from each n to 1.",
+  "Count down from each nonnegative n to 1. Zero sends nothing.",
   8,
   flow + " DEC",
   A,
-  [4, 2],
+  [4, 0, 2],
   1,
-  pos,
+  [0, ...pos],
   (n) => range(n).reverse(),
   "DEC changes A and puts the new value in Milo’s paws. Stop before sending zero.",
 );
 level(
   "Triangular",
-  "For each n, send 1 + 2 + … + n.",
+  "For each nonnegative n, send 1 + 2 + … + n.",
   14,
   counters,
   B,
   [3, 5, 1],
   1,
-  range(14),
+  [0, ...range(14)],
   (n) => [(n * (n + 1)) / 2],
   "Use one table for the decreasing counter and one for the sum. Subtract a value from itself to reset the sum.",
 );
 level(
   "Cell culture",
-  "For each n, send n terms of 1, 2, 4, 8, …",
+  "For each nonnegative n, send n terms of 1, 2, 4, 8, …",
   15,
   counters,
   B,
-  [5, 3],
+  [5, 0, 3],
   1,
-  pos,
+  [0, ...pos],
   (n) => range(n).map((k) => 2 ** (k - 1)),
   "Reset one table to 1 for each run. Double it after sending a copy. Use the other table as a countdown.",
 );
@@ -520,13 +523,13 @@ level(
 );
 level(
   "Rabbit colony",
-  "For each n, send n Fibonacci terms starting at 0, 1.",
+  "For each nonnegative n, send n Fibonacci terms starting at 0, 1.",
   18,
   advanced,
   C,
-  [7, 3],
+  [7, 0, 3],
   1,
-  range(12),
+  [0, ...range(12)],
   (n) => {
     let a = 0,
       b = 1;
@@ -540,13 +543,13 @@ level(
 );
 level(
   "Hailstones",
-  "Send n through 1. Even → n/2, odd → 3n + 1.",
-  28,
-  advanced,
+  "From positive n, send its sequence through 1. Even → n/2, odd → 3n + 1.",
+  22,
+  advanced + " HALF",
   { ...B, C: 1 },
   [6],
   1,
-  pos,
+  range(64),
   (n) => {
     const seq = [n];
     while (n !== 1) {
@@ -555,30 +558,30 @@ level(
     }
     return seq;
   },
-  "Keep C at 1. Test for 1 first. Check parity without changing A, then use B to count subtractions of two for even inputs.",
+  "Keep C at 1. HALF rounds down. Double the half and compare with the original to test parity. For odd values compute 3n + 1.",
 );
 const naturals = range(24);
 level(
-  "Threefold",
-  "Send only multiples of 3, including zero.",
-  10,
+  "Common multiple",
+  "Send the least common multiple of each positive pair.",
+  18,
   flow,
-  { ...A, B: 3 },
-  [7, 0, 9, 13, 6],
-  1,
-  [0, ...naturals],
-  (n) => (n % 3 ? [] : [n]),
-  "Keep the original. Subtract 3 while positive and inspect the remainder. Zero is also a multiple.",
+  C,
+  [6, 8, 7, 5, 12, 12],
+  2,
+  naturals,
+  (a, b) => [a * b / gcd(a, b)],
+  "Try successive multiples of A on C. Test each for divisibility by B with repeated subtraction.",
 );
 level(
   "Quotient & remainder",
-  "For each (a, b), send ⌊a/b⌋ and then a mod b.",
+  "For each a ≥ 0, b > 0, send ⌊a/b⌋ and then a mod b.",
   19,
   counters,
   C,
   [17, 5, 4, 9, 9, 3],
   2,
-  naturals,
+  [[0, ...naturals], naturals],
   (a, b) => [Math.floor(a / b), a % b],
   "Count successful subtractions in C. Keep the last nonnegative remainder on A and the divisor on B.",
 );
@@ -614,20 +617,25 @@ level(
   "Keep n on A and count B down from n. Repeated subtraction tests whether B divides A.",
 );
 level(
-  "Prime specimens",
-  "Send only prime numbers. All inputs are at least 2.",
-  18,
+  "Prime factors",
+  "For each integer n ≥ 2, send its prime factors in ascending order, with repeats.",
+  30,
   counters,
-  { ...B, C: 1 },
-  [2, 9, 17, 25, 11],
+  { ...C, D: null },
+  [12, 17, 24, 2],
   1,
-  range(30).map((n) => n + 1),
-  (n) => (range(n - 1).some((d) => d > 1 && n % d === 0) ? [] : [n]),
-  "Try divisors from n − 1 down to 2. Reject a sample as soon as one divides it. Reaching 1 proves primality.",
+  range(23).map(n => n + 1),
+  n => {
+    const factors = [];
+    for (let d = 2; n > 1; d++)
+      while (n % d === 0) { factors.push(d); n /= d; }
+    return factors;
+  },
+  "Try divisors from 2 upward. Count successful subtractions to get the quotient. On exact division, send the divisor and try it again on the quotient. Stop at 1.",
 );
 level(
   "Bit by bit",
-  "Send each number in binary, lowest bit first. Zero → 0.",
+  "Send each nonnegative integer in binary, lowest bit first. Zero → 0.",
   19,
   advanced,
   { ...B, C: 2 },
@@ -808,14 +816,14 @@ rack(
 );
 rack(
   "Make room",
-  "Insert the last value into the sorted prefix.",
+  "Insert the last value into the sorted prefix. At most two writes per displaced value.",
   20,
   exchange,
   "AB",
   [1, 3, 4, 7, 2],
   (values) => {
     const cells = [...asc(values.slice(0, -1)), values.at(-1)];
-    return inPlace(cells, asc(cells));
+    return { ...inPlace(cells, asc(cells)), maxWrites: 2 * cells.slice(0, -1).filter(x => x > cells.at(-1)).length };
   },
   "Start at N − 1. Compare with the left neighbor and swap backwards until the number fits or reaches index 0.",
 );
@@ -995,26 +1003,31 @@ challenge(
 );
 challenge(
   "Balanced",
-  "1 opens, −1 closes, 0 ends. Send 1 if balanced, else 0.",
-  22,
-  stackOps + " IF LOAD",
-  { A: 0, B: 1 },
+  "1 and 2 open; −1 and −2 close their matching type. At 0, send 1 if balanced, else 0.",
+  28,
+  stackOps + " IF LOAD STORE ADD",
+  { A: null, B: 0, C: 1 },
   ["NEG", "ZERO", "EMPTY"],
-  "A closing token must have an opener. After an unmatched close, consume the rest up to 0. Otherwise check the stack at the end and drain any leftovers.",
+  "Push each opener. Add a closing token to the popped opener: the sum must be zero. After any mismatch consume to 0 and drain the stack. A valid group ends with an empty stack.",
   [
-    [1, 1, -1, 1, -1, -1, 0],
+    [1, 2, -2, -1, 0],
+    [1, 2, -1, -2, 0],
     [0],
-    ...range(8).flatMap((n) =>
-      Array.from({ length: 2 ** n }, (_, k) => [
-        ...range(n).map((j) => (k & (1 << (j - 1)) ? 1 : -1)),
-        0,
-      ]),
-    ),
+    ...range(6).flatMap(n => Array.from({ length: 4 ** n }, (_, k) => [
+      ...range(n).map(j => [-2, -1, 1, 2][Math.floor(k / 4 ** (j - 1)) % 4]),
+      0,
+    ])),
+    [1, 2, -1, -2, 0, 2, 1, -1, -2, 0, 0, -1, 0, 2, 0, 1, -1, 0],
   ],
-  (xs) => {
-    let depth = 0;
-    for (const x of xs) if ((depth += x) < 0) return [0];
-    return [Number(depth === 0)];
+  xs => {
+    const result = [], stack = [];
+    let valid = true;
+    for (const x of xs) {
+      if (!x) { result.push(Number(valid && !stack.length)); stack.length = 0; valid = true; }
+      else if (x > 0) stack.push(x);
+      else if (stack.pop() !== -x) valid = false;
+    }
+    return result;
   },
 );
 challenge(
@@ -1735,37 +1748,123 @@ links(
   (cells, { entry }) => ({ expected: [entry], maxReads: 5 * cells.length }),
 );
 
-// Display numbers are permanent. Each gate names the final missions of
-// the prerequisite wings. Within a wing, complete missions in sequence.
-const after = {
-  Orientation: [],
-  Arithmetic: [6],
-  Logic: [6],
-  "Data handling": [6],
-  Sorting: [18, 24],
-  Sequences: [12, 18],
-  "Number theory": [12, 18],
-  "Indexed memory": [18, 24],
-  "Array sorting": [30, 48],
-  Stacks: [18, 24],
-  Procedures: [36, 60],
-  Search: [30, 48],
-  Permutations: [54, 72],
-  "Dynamic programming": [36, 48, 60],
-  "Linked structures": [54, 72],
-};
-for (const l of levels)
-  l.requires = l.i % 6 ? [l.i - 1] : after[wings[l.wing]].map((n) => n - 1);
 
-export function missingWings(wing, solved) {
-  return after[wings[wing]]
-    .filter((end) => levels.slice(end - 6, end).some((l) => !solved[l.i]))
-    .map((end) => wings[end / 6 - 1]);
+// Audit cases: deterministic, diverse inputs, independent expected results.
+function extra(id, input, expected, other = {}) {
+  const tests = levels[id - 1].tests;
+  const t = { input, expected, ...other };
+  if (!tests.some(x => JSON.stringify(x) === JSON.stringify(t))) tests.push(t);
+}
+const tuples = (pool, n) => n === 0 ? [[]] : pool.flatMap(x => tuples(pool, n - 1).map(a => [x, ...a]));
+for (const a of tuples([-3, -1, 0, 1, 3, "A", "B"], 3))
+  extra(14, a, a.filter(x => typeof x === "string" || x > 0));
+for (const a of tuples([-4, -1, 0, 2, 7], 3)) extra(15, a, a.map(Math.sign));
+for (const a of tuples([-9, -4, -1, 0, 1, 6, 9], 3)) extra(18, a, a.map(x => Math.abs(x) % 2));
+for (const a of [-3, 0, 3, "A", "B"]) for (const b of [-3, 0, 3, "A", "B"]) for (const flag of bits)
+  extra(19, [a,b,flag], [flag ? b : a]);
+for (const a of tuples([0,2,"B"], 6))
+  extra(21, a, [a[0],a[3],a[1],a[4],a[2],a[5]]);
+for (const a of tuples([0,1,"B"], 4)) extra(23, a, a.slice(0,3).flatMap(x => [x,x]));
+for (let n=0;n<=8;n++) for (const prefix of tuples(bits,n)) {
+  const input = [...prefix,0], expected = [];
+  let count = 0;
+  for (const x of input) if (x) count++; else { expected.push(count); count=0; }
+  extra(24,input,expected);
+}
+extra(24,[1,1,1,1,1,1,1,1,1,1,0,0,1,0],[10,0,1]);
+for (const a of tuples([-3,-1,0,1,3], 3)) extra(29, a, [asc(a)[1]]);
+extra(31, [0,3,0], [3,2,1]);
+extra(32, [0,2,0], [0,3,0]);
+extra(33, [0,1,0,3], [1,1,2,4]);
+extra(35, [0,1,0,4], [0,0,1,1,2]);
+for (const n of range(64)) {
+  const out = [n];
+  let x = n;
+  while (x !== 1) { x = x % 2 ? 3*x+1 : x/2; out.push(x); }
+  extra(36,[n],out);
+}
+for (const a of naturals) for (const b of naturals) extra(37, [a,b], [a*b/gcd(a,b)]);
+extra(37,[24,23,23,24,16,24,24,24],[552,552,48,24]);
+for (const n of range(49).map(n => n+1)) {
+  let x = n; const factors = [];
+  for (let d = 2; x > 1; d++) while (x % d === 0) { factors.push(d); x /= d; }
+  extra(41,[n],factors);
+}
+extra(41,[24,23,16,19],[2,2,2,3,23,2,2,2,2,19]);
+for (let n = 1; n <= 8; n++) {
+  const cells = range(n).map(i => i-3);
+  for (const input of [[], [n-1], [0,n-1,0,n-1,0]]) extra(43,input,input.map(i=>cells[i]),{cells});
+  for (const input of [[],[n-1,0],[0,-7,n-1,4,0,8,n-1,0,0,8]]) {
+    const final = [...cells];
+    for(let i=0;i<input.length;i+=2) final[input[i]]=input[i+1];
+    extra(44,input,[],{cells,final});
+  }
+  for(const input of [[],[0],[n-1,n-1,n-1,0,0,n-1,0,0,n-1],range(2*n).map(i=>i%n)]) {
+    const cells = Array(n).fill(0), final = [...cells];
+    for(const i of input) final[i]++;
+    extra(47,input,[],{cells,final});
+  }
+}
+// Longer racks distinguish logarithmic probing from sequential scanning.
+// Keep the small examples as the default visible cases.
+for (const n of [12,16]) {
+  const cells = range(n).map(i => 2*i - n);
+  for (const boundary of [0,1,Math.floor(n/2),n-1,n]) {
+    const values = range(n).map(i => i-boundary-1);
+    extra(70, [], [boundary], {cells:values,maxReads:binaryBudget(n)});
+  }
+  for (const target of [cells[0]-1,cells[0],cells[n-1],cells[n-1]+1,cells[Math.floor(n/2)]])
+    extra(71,[target],[indexOrEnd(cells,v=>v===target)],{cells,maxReads:binaryBudget(n)});
+  for (const peak of [0,1,Math.floor(n/2),n-2,n-1]) {
+    const values = range(n).map(i=> -Math.abs(i-1-peak));
+    extra(72,[],[peak],{cells:values,maxReads:2*Math.ceil(Math.log2(n))});
+  }
 }
 
+// Stable mission IDs retain save keys; display numbers and navigation use
+// a separate teaching order. The order arrays contain original 1-based IDs.
+const revisedOrders = {
+  6: [38,39,37,40,42,41],
+  7: [43,44,47,45,46,48],
+  8: [51,49,53,50,52,54],
+};
+export const wingLevels = wings.map((_, w) =>
+  (revisedOrders[w] ?? range(6).map(n => 6*w+n)).map(n=>levels[n-1]));
+export const missionOrder = wingLevels.flat();
+export const nextMission = l => wingLevels[l.wing][l.position+1];
+export const revisionIds = [14,15,18,19,21,23,24,29,31,32,33,35,36,37,38,41,43,44,47,53,59,70,71,72].map(n=>n-1);
+// Goal changes require a fresh editor; same-goal drafts are kept when legal.
+export const newGoalIds = [14,15,19,21,23,37,41,59].map(n=>n-1);
+const after = {
+  Orientation: [],
+  Arithmetic: [0],
+  Logic: [0],
+  "Data handling": [0],
+  Sorting: [2,3],
+  Sequences: [1,2],
+  "Number theory": [1,2],
+  "Indexed memory": [2,3],
+  "Array sorting": [4,7],
+  Stacks: [2,3],
+  Procedures: [5,9],
+  Search: [4,7],
+  Permutations: [8,11],
+  "Dynamic programming": [5,8],
+  "Linked structures": [8,11],
+};
+for (const group of wingLevels) for (const [position,l] of group.entries()) {
+  l.position = position;
+  l.number = l.wing*6+position+1;
+  l.requires = position ? [group[position-1].i] : after[wings[l.wing]].map(w=>wingLevels[w].at(-1).i);
+}
+export function missingWings(wing, solved) {
+  return after[wings[wing]]
+    .filter(w => wingLevels[w].some(l=>!solved[l.i]))
+    .map(w=>wings[w]);
+}
 export function available(l, solved) {
   if (!l) return false;
-  if (solved[l.i]) return true; // Keep earned replays from early releases.
+  if (solved[l.i]) return true;
   return !missingWings(l.wing, solved).length &&
-    levels.slice(l.wing * 6, l.i).every((x) => solved[x.i]);
+    wingLevels[l.wing].slice(0,l.position).every(x=>solved[x.i]);
 }

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { levels, available, missingWings } from "./levels.js";
+import { levels, available, missingWings, wingLevels, missionOrder, nextMission } from "./levels.js";
 import { run, validate, start, step } from "./engine.js";
 const cmp = (a, b, id) =>
   "L" + b + " -" + a + " P" + (id + 6) + " L" + a + " X" + b + " S" + a + " ";
@@ -19,34 +19,34 @@ const solutions = [
   "T SA SC T SB DB Z12 LC +A SC J6 LC O J1",
   "T SA T SB LA -B N9 J6 +B O J1",
   "T Z4 J1 O J1",
-  "T F4 J1 O J1",
-  "T Z1 N1 O J1",
+  "T F5 P5 J1 O J1",
+  "T N6 Z8 LC J9 LA J9 LB O J1",
   "T SA T -A Z7 J1 LA O J1",
   "T SA T -A Z9 LC O J1 LB O J1",
-  "T -A N5 J2 +A O J1",
-  "T T O J1",
+  "T N7 -A N6 J3 +A N6 O J1",
+  "T SA T SB T Z9 LB J10 LA O J1",
   "T SA T SB T O LB O LA O J1",
-  "T SA T O T O LA O J1",
+  "T O T SA T SB T O LA O T O LB O T O J1",
   "T SA LA O R33 J1",
-  "T O T R43 J1",
+  "T SA LA O R23 R31 T J1",
   "T Z5 IA J1 LA O LB SA J1",
   "T SA T SB -A N9 LB J10 LA O J1",
   "T SA T SB -A P10 LA XB SA LA O LB O J1",
   "T SB -A P6 J1 LB SA O J1",
   "T SA T SB -A N9 LB SA T SB -A N15 LB J16 LA O J1",
-  network + "LB O J1",
+  "T SA T SB T SC LB -A P13 LA XB SA LC -B N18 LB J24 LC -A N23 LC J24 LA O J1",
   network + "LA O LB O LC O J1",
-  "T SA O DA P3 J1",
+  "T Z1 SA O DA P4 J1",
   "T SA -A SB LA +B SB DA P5 LB O J1",
-  "T SB -B SA IA LA O LA +A SA DB P6 J1",
+  "T Z1 SB -B SA IA LA O LA +A SA DB P7 J1",
   "T SA T SB LA O LA -B Z1 N13 DA J6 IA J6",
-  "T SC -C SA SB IB LA O LA +B XB SA DC P7 J1",
-  "T SA O LA -C Z1 LA -C -C P8 Z17 LA +A +A +C J2 SB LA -C -C SA IB LA P19 LB J2",
-  "T SA Z7 -B P4 N1 LA O J1",
+  "T Z1 SC -C SA SB IB LA O LA +B XB SA DC P8 J1",
+  "T SA O LA -C Z1 LA H SB +B -A Z18 LA +A +A +C J2 LB J2",
+  "T SA SC T SB LC -B P7 Z14 LC +A SC J6 LC O J1",
   "T SA T SB -B SC LA -B N13 SA IC J7 LC O LA O J1",
   "T SA T SB LA -B Z15 N11 SA J5 LB -A SB J5 LA O J1",
   "T SA SB LA -B P5 N10 LB O DB P4 J1",
-  "T SA SB DB LB -C Z13 LA -B P9 Z1 J4 LA O J1",
+  "T SA -A SB IB IB LA SC -C SD LC -B N26 SC ID LC P12 LB O LD SA DA Z1 IA J7 IB J7",
   "T SA -A SB LA -C N11 SA IB J5 +C O LB P2 J1",
   "T SA La O J1",
   "T SA T Sa J1",
@@ -64,7 +64,7 @@ const solutions = [
   "T Z5 U J1 E1 V O J5",
   "T Z9 F6 U J1 E1 V J1 E1 V O J9",
   "T Z12 F6 U J1 V SA V -A U J1 V O J1",
-  "T Z9 N6 U J1 E12 V J1 E17 V J15 T Z15 J12 LA J18 LB O E1 V J19",
+  "T Z12 N6 U J1 E14 SA V +A Z1 J14 E22 J17 T Z17 J14 E20 V J17 LB J23 LC O J1",
   "T Z19 SA E14 V SB -A P10 J4 LB U LB J15 LC O LA U J1 E1 V J19",
   "T C9 SC T C9 +C O J1 N11 Q SB LA -B Q",
   "T C9 SC T C9 +C O J1 SB T -B C14 Q N16 Q SB LA -B Q",
@@ -463,34 +463,39 @@ assert.deepEqual(snapshots[0].stack, []);
 assert.deepEqual(snapshots[0].frames, []);
 for (let k = 1; k < snapshots.length; k++)
   assert.deepEqual(step(procedure, expression, snapshots[k - 1]), snapshots[k]);
-for (const l of levels) {
-  assert.ok(l.requires.every((i) => i < l.i));
-  assert.ok(l.tests.length);
-}
-assert.equal(levels[58].tests.length, 511);
-const entries = [[],[6],[6],[6],[18,24],[12,18],[12,18],[18,24],[30,48],
-  [18,24],[36,60],[30,48],[54,72],[36,48,60],[54,72]];
+assert.equal(missionOrder.length, 90);
+assert.equal(new Set(missionOrder.map(l=>l.i)).size,90);
+assert.deepEqual(wingLevels[6].map(l=>l.i+1),[38,39,37,40,42,41]);
+assert.deepEqual(wingLevels[7].map(l=>l.i+1),[43,44,47,45,46,48]);
+assert.deepEqual(wingLevels[8].map(l=>l.i+1),[51,49,53,50,52,54]);
+assert.ok(levels[58].tests.length >= 5461);
 const progress = {};
-for (const l of levels) {
-  const prior = l.i % 6 === 0 ? entries[l.wing] : [l.i];
-  assert.deepEqual(l.requires, prior.map(n => n - 1));
+for (const l of missionOrder) {
+  assert.ok(l.tests.length);
+  assert.ok(l.requires.every(i=>progress[i]));
   assert.ok(available(l, progress), l.name);
+  assert.equal(missionOrder[l.number-1],l);
+  assert.equal(nextMission(l),wingLevels[l.wing][l.position+1]);
   progress[l.i] = {size:1, steps:2};
 }
 const completed = (...wings) => Object.fromEntries(levels
   .filter(l => wings.includes(l.wing)).map(l => [l.i, progress[l.i]]));
 const choices = (...wings) => {
   const record = completed(...wings);
-  return levels.filter(l => !record[l.i] && available(l, record)).map(l => l.i + 1);
+  return missionOrder.filter(l => !record[l.i] && available(l, record)).map(l => l.i + 1);
 };
 assert.deepEqual(choices(), [1]);
 assert.deepEqual(choices(0), [7,13,19]);
-assert.deepEqual(choices(0,1,2), [19,31,37]);
+assert.deepEqual(choices(0,1,2), [19,31,38]);
 assert.deepEqual(choices(0,2,3), [7,25,43,55]);
 assert.deepEqual(missingWings(14,completed(8)), ["Search"]);
+assert.deepEqual(missingWings(13,completed(5,8)), []);
+assert.deepEqual(missingWings(13,completed(5,7,9)), ["Array sorting"]);
 assert.equal(available(levels[84],{53:{},71:{}}), false);
 assert.equal(available(levels[84],{84:{}}), true);
 assert.equal(available(levels[85],{84:{}}), false);
+assert.ok(!available(levels[36],completed(0,1,2)));
+assert.ok(available(levels[37],completed(0,1,2)));
 console.log("Campaign gates, replays and reachability passed.");
 const lookup = levels[66];
 const single = { input: [], cells: [2], expected: [], maxReads: 1 };
@@ -846,3 +851,57 @@ assert.throws(() => imported(exported(legacyGame).replace("JUMP","<svg>"),0));
 assert.throws(() => imported("{}",0));
 assert.equal(campaigns(() => { throw Error(); }).persist(),false);
 console.log("Save migration, slot isolation, conflict detection and JSON backups passed.");
+
+// Real 1.0.x layouts: old code can have longer limits, different operands
+// and different scores. Migration must not lose any slot or unlock.
+const oldRows = (tokens, limit) => grid(tokens.map((c,id) => ({id:id+1,...c})),limit);
+const oldLetter = oldRows([
+  {op:"TAKE"},{op:"IF",cond:"LETTER",target:4},{op:"JUMP",target:1},
+  {op:"SEND"},{op:"JUMP",target:1},
+],6);
+const oldMedian = oldRows(parse(network + "LB O J1").map(c => {
+  const row = {id:c.id,op:c.op};
+  if (["STORE","LOAD","ADD","SUB","INC","DEC","SWAP"].includes(c.op)) row.table=c.table;
+  if (c.op==="IF") row.cond=c.cond;
+  if (["JUMP","IF","CALL","REPEAT"].includes(c.op)) row.target=c.target;
+  return row;
+}),29);
+const oldPatch = oldRows([
+  {op:"TAKE"},{op:"STORE",table:"A"},{op:"TAKE"},
+  {op:"STORE",table:"A",indirect:true},{op:"JUMP",target:1},
+],7);
+const oldCampaign = {at:43,name:"Pre-audit",speed:4,
+  programs:{13:oldLetter,28:oldMedian,43:oldPatch,0:[{id:1,op:"TAKE"},{id:2,op:"SEND"}]},
+  solved:{0:{size:2,steps:16},13:{size:5,steps:232,shortest:oldLetter,fastest:oldLetter},
+    28:{size:27,steps:1740,shortest:oldMedian,fastest:oldMedian},
+    43:{size:5,steps:1420,shortest:oldPatch,fastest:oldPatch}}};
+const migrated = imported(exported(oldCampaign),0);
+assert.equal(migrated.revision,2);
+assert.equal(migrated.at,43);
+assert.equal(migrated.name,"Pre-audit");
+assert.equal(migrated.speed,4);
+assert.deepEqual(Object.keys(migrated.solved),Object.keys(oldCampaign.solved));
+assert.equal(migrated.solved[13].legacy,true);
+assert.equal(migrated.solved[28].legacy,true);
+assert.equal(migrated.programs[13],undefined);
+assert.equal(migrated.programs[28],undefined);
+assert.equal(migrated.archive[28].program.length,29);
+assert.equal(migrated.archive[13].record.steps,232);
+assert.equal(migrated.programs[43][3].indirect,true);
+assert.equal(migrated.solved[43].legacy,undefined);
+assert.equal(migrated.solved[43].steps,levels[43].tests.reduce((n,t)=>n+run(oldPatch,levels[43],t).steps,0));
+assert.ok(available(levels[13],migrated.solved));
+assert.equal(resume(migrated),43);
+assert.deepEqual(imported(exported(migrated),1),migrated);
+const oldBookStore = new Map([["loopshift-campaigns",JSON.stringify({
+  slots:[oldCampaign,legacyGame,null],last:0
+})]]);
+const migrationBook = () => campaigns(() => ({
+  getItem:k=>oldBookStore.get(k)??null,setItem:(k,v)=>oldBookStore.set(k,v)
+}));
+const upgradedBook = migrationBook();
+assert.equal(upgradedBook.slots[0].name,"Pre-audit");
+assert.equal(upgradedBook.slots[1].speed,8);
+assert.equal(upgradedBook.persist(),true);
+assert.deepEqual(migrationBook().slots,upgradedBook.slots);
+console.log("1.0.x campaign migration, archived drafts, replay gates, recertified costs and new-order save IDs passed.");
