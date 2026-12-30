@@ -84,6 +84,12 @@ const solutions = [
   "LA SB Lb SB -A P3 N10 LA O IA -N N1",
   "La N13 IC LA SB -N Xb SB -A Z13 LB J6 IA -N N1 LC O",
   "La N14 SC LA -N Xc SB LC -A Z14 LB XC J5 IA -N N1 DA La +N Sa LA P17",
+  "La Z4 IB SB Sa IA -N N1",
+  "IC La Z6 LB +C Sa XB SC IA -N N2",
+  "La +C -B P7 LB J8 +B Sa XB SC IA -N N1",
+  "La SB SC IA -N Z17 LB P10 -B +a SB -C N4 LB SC J4 LC O",
+  "IA LA SC -A SB La SD IB DC -B N19 Lb +c -D N8 +D SD J8 LD Sa IA -N N2",
+  "T SB T SC LN SA DA -B N1 SD Ld +C -a N7 +a Sa J7",
 ];
 const names = {
   H: "HALF",
@@ -162,7 +168,7 @@ for (const l of levels) {
 if (process.argv.includes("--targets"))
   writeFileSync(
     "targets.js",
-    "export const targets = " + JSON.stringify(targets) + ";\n",
+    "export const targets = [\n" + targets.map(t => "  [" + t.join(", ") + "],\n").join("") + "];\n",
   );
 const stored = await import("./targets.js");
 assert.deepEqual(stored.targets, targets);
@@ -462,8 +468,8 @@ console.log(
   "Stack bounds, return addresses, nested loops, recursion, rewind and progression passed.",
 );
 
-// All 72 previous routes must stay unchanged during development.
-const entries = [null, 6, 6, 6, 6, 9, 12, 6, 48, 6, 56, 45, 48];
+// All 78 previous routes must stay unchanged during development.
+const entries = [null, 6, 6, 6, 6, 9, 12, 6, 48, 6, 56, 45, 48, 45];
 for (const l of levels) {
   const prior = l.i % 6 === 0 ? entries[l.wing] : l.i;
   assert.deepEqual(l.requires, prior === null ? [] : [prior - 1]);
@@ -598,3 +604,117 @@ assert.ok(run(protectedLoop, sandbox, empty).done);
 console.log(
   "Single and bulk gap removal, branch targets, empty loops and save round trips passed.",
 );
+
+// Cross-check DP answers by enumerating runs, paths, subsets, intervals
+// and cut patterns independently of both the generators and VM programs.
+import { Trace, memoryView } from "./trace.js";
+
+const sum = (a) => a.reduce((x, y) => x + y, 0);
+function byEnumeration(i, { cells, input }) {
+  if (i === 81) {
+    const totals = [];
+    for (let a = 0; a < cells.length; a++)
+      for (let b = a + 1; b <= cells.length; b++)
+        totals.push(sum(cells.slice(a, b)));
+    return [Math.max(...totals)];
+  }
+  return cells.map((_, end) => {
+    if (i === 78) {
+      const prefix = cells.slice(0, end + 1);
+      return end - prefix.lastIndexOf(0);
+    }
+    if (i === 79) {
+      let count = 0;
+      function visit(pos) {
+        if (pos > end || !cells[pos]) return;
+        if (pos === end) count++;
+        else {
+          visit(pos + 1);
+          visit(pos + 2);
+        }
+      }
+      visit(0);
+      return count;
+    }
+    let best = 0;
+    if (i === 80) {
+      for (let mask = 1; mask < 1 << (end + 1); mask++) {
+        if (mask & (mask >> 1)) continue;
+        best = Math.max(best, sum(cells.filter((x, j) => mask & (1 << j))));
+      }
+    } else if (i === 82) {
+      if (!end) return 0;
+      for (let mask = 0; mask < 1 << (end - 1); mask++) {
+        let start = 0, value = 0;
+        for (let cut = 1; cut <= end; cut++) {
+          if (cut === end || (mask & (1 << (cut - 1)))) {
+            value += cells[cut - start];
+            start = cut;
+          }
+        }
+        best = Math.max(best, value);
+      }
+    } else {
+      assert.equal(i, 83);
+      for (let mask = 0; mask < 1 << (input.length / 2); mask++) {
+        let weight = 0, value = 0;
+        for (let k = 0; k < input.length; k += 2) {
+          if (mask & (1 << (k / 2))) {
+            weight += input[k];
+            value += input[k + 1];
+          }
+        }
+        if (weight <= end) best = Math.max(best, value);
+      }
+    }
+    return best;
+  });
+}
+let verified = 0;
+for (const l of levels.slice(78, 84)) {
+  for (const t of l.tests) {
+    assert.deepEqual(t.final ?? t.expected, byEnumeration(l.i, t));
+    verified++;
+  }
+}
+assert.equal(levels[78].tests.length, 510);
+assert.equal(levels[79].tests.length, 255);
+console.log(verified + " dynamic programming answers independently verified.");
+
+const historyTrace = new Trace();
+for (const l of levels) {
+  const t = l.tests[0], code = parse(solutions[l.i]);
+  let state = start(l, code, t);
+  historyTrace.reset(state);
+  assert.equal(historyTrace.end, 0);
+  while (!state.done && !state.error) state = historyTrace.record(step(code, t, state));
+  assert.ok(state.done);
+  const end = historyTrace.end;
+  assert.equal(historyTrace.seek(end + 1), state);
+  for (let i = end - 1; i >= 0; i--) {
+    const earlier = historyTrace.seek(i);
+    assert.deepEqual(step(code, t, earlier), historyTrace.frames[i + 1]);
+    if (t.cells) {
+      const html = memoryView(t.cells, earlier, historyTrace.frames[i - 1], 0);
+      assert.doesNotMatch(html, /undefined|NaN/);
+      assert.equal(html.match(/<td /g).length, 3 * t.cells.length);
+    }
+  }
+  while (historyTrace.index < end) {
+    const next = step(code, t, historyTrace.frames[historyTrace.index]);
+    assert.deepEqual(next, historyTrace.frames[historyTrace.index + 1]);
+    historyTrace.record(next);
+  }
+  assert.equal(historyTrace.end, end);
+  assert.deepEqual(historyTrace.seek(end), state);
+}
+const failed = levels[74], t2 = failed.tests[1];
+const buggy = parse("T LA SB LA O La SA -B N4 P4");
+assert.ok(run(buggy, failed, failed.tests[0]).done);
+let frame = start(failed, buggy, t2);
+historyTrace.reset(frame);
+while (!frame.error && !frame.done) frame = historyTrace.record(step(buggy, t2, frame));
+assert.ok(frame.error);
+assert.equal(historyTrace.seek(historyTrace.end - 1).error, "");
+assert.equal(historyTrace.seek(historyTrace.end).error, frame.error);
+console.log("Rewind, replay, memory display and failed-test history passed.");

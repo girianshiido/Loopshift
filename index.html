@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#0b2031" />
     <title>Loopshift</title>
     <link rel="icon" href="icon.svg" />
-    <link rel="stylesheet" href="ui.css?v=0.7.0" />
+    <link rel="stylesheet" href="ui.css?v=0.8.0" />
   </head>
   <body>
     <main>
@@ -209,6 +209,17 @@
             </svg>
           </div>
           <div id="cycles" hidden></div>
+          <div id="memoryView" hidden></div>
+          <button id="memoryToggle" hidden aria-pressed="false" aria-label="Show memory" title="Show memory">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+              <rect x="2" y="4" width="20" height="16" rx="3"/>
+              <path d="M2 12h20M9 4v16m6-16v16"/>
+            </svg>
+          </button>
+          <label id="scrubber" hidden>
+            <input id="seek" type="range" min="0" max="0" value="0" aria-label="Execution history"/>
+            <span id="position"></span>
+          </label>
           <div id="cases" role="group" aria-label="Test cases" hidden>
             <button
               id="prevCase"
@@ -319,6 +330,6 @@
       <button id="close" aria-label="Close">×</button>
       <article></article>
     </dialog>
-    <script type="module" src="game.js?v=0.7.0"></script>
+    <script type="module" src="game.js?v=0.8.0"></script>
   </body>
 </html>

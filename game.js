@@ -1,7 +1,8 @@
-import { cycleDiagram } from "./cycles.js?v=0.7.0";
-import { targets } from "./targets.js?v=0.7.0";
-import { grid, erase, put, size, gaps, closeGaps } from "./slots.js?v=0.7.0";
-import { levels, wings, readTree } from "./levels.js?v=0.7.0";
+import { Trace, memoryView } from "./trace.js?v=0.8.0";
+import { cycleDiagram } from "./cycles.js?v=0.8.0";
+import { targets } from "./targets.js?v=0.8.0";
+import { grid, erase, put, size, gaps, closeGaps } from "./slots.js?v=0.8.0";
+import { levels, wings, readTree } from "./levels.js?v=0.8.0";
 import {
   start,
   step,
@@ -10,9 +11,9 @@ import {
   branches,
   memory,
   writable,
-} from "./engine.js?v=0.7.0";
-import { icon, help } from "./icons.js?v=0.7.0";
-import { display, travel } from "./scene.js?v=0.7.0";
+} from "./engine.js?v=0.8.0";
+import { icon, help } from "./icons.js?v=0.8.0";
+import { display, travel } from "./scene.js?v=0.8.0";
 const $ = (id) => document.getElementById(id);
 const dialog = document.querySelector("dialog"),
   article = document.querySelector("article");
@@ -27,6 +28,7 @@ try {
 } catch {}
 const unlocked = (l) => practice || l.requires.every((n) => data.solved[n]);
 const breaks = new Set();
+const trace = new Trace();
 let l,
   code,
   test,
@@ -34,7 +36,6 @@ let l,
   playing = false,
   history = [],
   future = [],
-  timeline = [],
   pending = null,
   cursor = -1,
   motion = null,
@@ -75,7 +76,8 @@ function openLevel(i) {
   $("blocks").scrollTop = $("scroll").scrollTop = 0;
   $("cases").hidden = l.tests.length < 2;
   $("cycleToggle").hidden = !l.permutation;
-  showCycles(false);
+  $("memoryToggle").hidden = !l.indexed;
+  setView("lab");
   reset(l.tests[0]);
   save();
 }
@@ -201,13 +203,12 @@ function registers(active) {
   const accessing = motion ? code[s.pc] : code[s.last];
   const pointer = accessing?.indirect ? accessing.table : null;
   const live = pointer ? s.ram[pointer] : null;
-  if (l.permutation && !$("cycles").hidden) {
+  const address = live ?? (s.place.startsWith("@") ? Number(s.place.slice(1)) : null);
+  if (!$("memoryView").hidden) {
+    $("memoryView").innerHTML = memoryView(test.cells, s, trace.frames[trace.index - 1], address);
+  } else if (!$("cycles").hidden) {
     const p = test.cells[0] === null ? test.input : test.cells;
-    $("cycles").innerHTML = cycleDiagram(
-      p,
-      live ?? (s.place.startsWith("@") ? Number(s.place.slice(1)) : null),
-      s,
-    );
+    $("cycles").innerHTML = cycleDiagram(p, address, s);
   }
   const direct =
     accessing && memory.includes(accessing.op) ? accessing.table : null;
@@ -246,17 +247,26 @@ $("registers").onclick = (e) => {
   });
 };
 
-function showCycles(on) {
-  $("cycles").hidden = !on;
-  const toggle = $("cycleToggle");
-  toggle.setAttribute("aria-pressed", String(on));
-  toggle.title = on ? "Show laboratory" : "Show cycles";
-  toggle.setAttribute("aria-label", toggle.title);
+const views = [
+  ["memoryView", "memoryToggle", "Show memory"],
+  ["cycles", "cycleToggle", "Show cycles"],
+];
+function setView(id) {
+  for (const [view, control, label] of views) {
+    const on = view === id;
+    $(view).hidden = !on;
+    const toggle = $(control);
+    toggle.setAttribute("aria-pressed", String(on));
+    toggle.title = on ? "Show laboratory" : label;
+    toggle.setAttribute("aria-label", toggle.title);
+  }
 }
-$("cycleToggle").onclick = () => {
-  showCycles($("cycles").hidden);
-  update();
-};
+for (const [view, control] of views) {
+  $(control).onclick = () => {
+    setView($(view).hidden ? view : "lab");
+    update();
+  };
+}
 function selectCase(delta) {
   if (pending || drag) return;
   const tests = l.tests;
@@ -307,8 +317,13 @@ function update() {
     code[s.pc]?.op !== "CALL"
   );
   $("speed").textContent = data.speed + "×";
-  $("back").disabled = !timeline.length && !motion;
-  $("stop").disabled = !s.steps && !motion && !s.error && !msg && !pending;
+  $("back").disabled = !trace.index && !motion;
+  $("scrubber").hidden = playing || trace.end < 2;
+  $("seek").max = trace.end;
+  $("seek").value = trace.index;
+  $("position").textContent = trace.index + " / " + trace.end;
+  $("seek").setAttribute("aria-valuetext", "Step " + trace.index + " of " + trace.end);
+  $("stop").disabled = !s.steps && !trace.end && !motion && !s.error && !msg && !pending;
   const token = (x, cls) => '<span class="token ' + cls + '">' + x + "</span>";
   $("input").innerHTML = test.input
     .map((v, i) => token(v, i < s.read ? "used" : ""))
@@ -380,7 +395,7 @@ function reset(t = test) {
   motion = pending = null;
   s = start(l, code, t);
   cursor = -1;
-  timeline = [];
+  trace.reset(s);
   msg = "";
   fault = -1;
   display(s, t.input, true);
@@ -527,11 +542,10 @@ $("size").onclick = scores;
 // Retain a trace for just the displayed case, never the entire test suite.
 function traceCase(t) {
   test = t;
-  timeline = [];
   s = start(l, code, test);
+  trace.reset(s);
   do {
-    timeline.push(s);
-    s = step(code, test, s);
+    s = trace.record(step(code, test, s));
   } while (!s.done && !s.error);
   display(s, test.input);
 }
@@ -555,12 +569,14 @@ function conclude() {
     steps: Math.min(old?.steps ?? Infinity, cost),
   };
   save();
-  msg = `<button id="score" class="stars" title="Optimization">${stars(l.i)}</button><span class="success">✓ ${l.tests.length} tests</span><button id="next">${l.i % 6 === 5 ? "Mission map" : "Next →"}</button>`;
+  msg = completion();
   update();
 }
+function completion() {
+  return `<button id="score" class="stars" title="Optimization">${stars(l.i)}</button><span class="success">✓ ${l.tests.length} tests</span><button id="next">${l.i % 6 === 5 ? "Mission map" : "Next →"}</button>`;
+}
 function commit(next) {
-  timeline.push(s);
-  s = next;
+  s = trace.record(next);
   motion = null;
   display(s, test.input);
   if (s.error || (!s.done && breaks.has(code[s.pc]?.id))) pause();
@@ -619,20 +635,23 @@ function stepOver() {
     next.frames.length > depth &&
     !breaks.has(code[next.pc]?.id)
   ) {
-    timeline.push(s);
-    s = next;
+    s = trace.record(next);
     next = step(code, test, s);
   }
   commit(next);
 }
-function back() {
+function seek(index) {
   pause();
-  if (!motion && timeline.length) s = timeline.pop();
   motion = null;
-  msg = "";
+  s = trace.seek(index);
+  msg = s.done ? completion() : "";
   fault = -1;
   display(s, test.input, !s.steps);
   update();
+}
+$("seek").oninput = (e) => seek(e.target.valueAsNumber);
+function back() {
+  seek(trace.index - (motion ? 0 : 1));
 }
 function instant() {
   reset();
@@ -673,7 +692,7 @@ function map() {
     })
     .join("");
   popup(
-    `<div class="mapTitle"><small>Loopshift · v0.7.0${practice ? " · Practice" : guest ? " · Guest" : ""}</small>
+    `<div class="mapTitle"><small>Loopshift · v0.8.0${practice ? " · Practice" : guest ? " · Guest" : ""}</small>
   <h2>Mission map <span>${count} / ${levels.length}</span></h2>
   <progress value="${count}" max="${levels.length}" aria-label="Completed missions"></progress></div><div class="paths">${tracks}</div>`,
     true,
@@ -736,7 +755,9 @@ $("hint").onclick = () =>
   );
 $("guide").onclick = () =>
   popup(
-    (l.permutation
+    (l.dynamic
+      ? "<small>Field guide</small><h2>Dynamic programming</h2><p>Break the question into smaller problems. Store their answers and reuse them. A prefix ending at i contains cells 0 through i, including both ends.</p><p><b>LOAD A</b> reads a register. <b>LOAD [A]</b> reads cell A. N is the length. GOAL shows the required final rack. Only accesses to numbered cells count toward the limits.</p>"
+      : l.permutation
       ? "<small>Field guide</small><h2>Permutations</h2><p>Each index from 0 to N − 1 has one destination p(i). Every destination occurs once. Follow the arrows until you return to your starting index. That path is a cycle. A loop from an index to itself counts as one cycle.</p><p>Tap the three connected dots to see the original cycles. The gold ring marks the active cell. Its displayed value follows any changes to the rack.</p><p><b>LOAD A</b> reads a register. <b>LOAD [A]</b> follows the link at index A. N is the length.</p>" +
         (l.readOnlyRack
           ? "<p>The rack is read-only.</p>"
@@ -759,6 +780,10 @@ $("guide").onclick = () =>
       (l.ops.includes("CALL")
         ? "<p><b>Procedures</b> · CALL saves the next line on a separate return stack. RET goes back there. Tables and samples are shared. Finish every call with RET. Use TAKE on empty IN in the main program to stop before the routine.</p><p>At a CALL, use ↷ or Shift + F10 to run to its return or the next breakpoint. For recursion, call the same entry again, up to 64 calls deep.</p>"
         : "") +
+      (l.indexed
+        ? "<p>Tap the grid to compare the original rack with memory now. Mint values have changed. Gold marks the current cell.</p>"
+        : "") +
+      "<p>When paused, drag the history slider to revisit any recorded step. Resume from there or test instantly to record the full run.</p>" +
       (l.tests.length > 1
         ? "<p>Use ‹ and › to change tests. Tap the test number for the first example. Edits keep the current test. Winning requires passing them all.</p>"
         : "") +

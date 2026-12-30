@@ -12,6 +12,7 @@ export const wings = [
   "Procedures",
   "Search",
   "Permutations",
+  "Dynamic programming",
 ];
 export const levels = [];
 const io = "TAKE SEND",
@@ -1458,6 +1459,148 @@ permute(
   (p) => [{ final: inverse(p), maxWrites: 2 * p.length }],
 );
 
+// Dynamic programming. Each test is defined by a full answer, never by
+// the order of writes. Brute-force checks in test.js use separate oracles.
+function dynamic(name, goal, limit, ops, registers, hint, tests, readOnlyRack = false) {
+  const i = levels.length;
+  levels.push({
+    i,
+    wing: Math.floor(i / 6),
+    name, goal, limit, hint, tests, readOnlyRack,
+    indexed: true,
+    dynamic: true,
+    ops: ops.split(" "),
+    conditions: ["NEG", "ZERO", "POS"],
+    ram: { ...Object.fromEntries([...registers].map(k => [k, 0])), N: null },
+  });
+}
+
+function batches(examples, generate, solve) {
+  const unique = new Map();
+  function add(data) {
+    const key = data.join();
+    if (!unique.has(key)) unique.set(key, data);
+  }
+  examples.forEach(add);
+  generate(add);
+  return [...unique.values()].map(data => ({ input: [], expected: [], ...solve(data) }));
+}
+
+function masks(add) {
+  for (let n = 1; n <= 8; n++) {
+    for (let mask = 0; mask < 1 << n; mask++)
+      add(Array.from({ length: n }, (_, i) => (mask >> i) & 1));
+  }
+}
+
+function series(add) {
+  let seed = 1207;
+  for (let n = 1; n <= 8; n++) {
+    for (let k = 0; k < 32; k++)
+      add(Array.from({ length: n }, () => {
+        seed = (seed * 16807) % 2147483647;
+        return (seed % 19) - 9;
+      }));
+  }
+}
+
+dynamic(
+  "Hot streak",
+  "Replace each 1 with the run length ending there. Keep zeros.",
+  10,
+  "LOAD STORE INC SUB IF",
+  "AB",
+  "Keep a counter in B. Increase it on a 1. On a zero, the value you just loaded resets B for free.",
+  batches([[1, 1, 0, 1, 1, 1, 0, 1]], masks, cells => {
+    let count = 0;
+    const final = cells.map(x => (count = x ? count + 1 : 0));
+    return { cells, final, maxWrites: cells.length };
+  }),
+);
+dynamic(
+  "Stepping stones",
+  "Count paths from cell 0 to each cell. Jump 1 or 2. Zeros are blocked.",
+  15,
+  exchange,
+  "ABC",
+  "There is one way to start on cell 0. A blocked cell contributes zero paths. Otherwise add the counts from one and two cells back. Keep those counts in B and C, then slide them forward.",
+  batches([[1, 1, 1, 0, 1, 1, 1, 1]], add => masks(a => { if (a[0]) add(a); }), cells => {
+    const final = [1];
+    for (let i = 1; i < cells.length; i++)
+      final.push(cells[i] ? final[i - 1] + (final[i - 2] ?? 0) : 0);
+    return { cells, final, maxWrites: cells.length };
+  }),
+);
+dynamic(
+  "Night shift",
+  "For each prefix, store the best sum of nonadjacent cells. Picking none is allowed.",
+  17,
+  exchange,
+  "ABC",
+  "B is the best total so far, C the best before the last cell. Skip today's shift for B or take it for C plus today's pay. Keep the larger total, then move yesterday's B into C.",
+  batches([[4, 5, 4, -2, 6, 8, 3], [-5, -2, -6], [0], [8, 1, 1, 8]], series, cells => {
+    const final = [];
+    for (const x of cells)
+      final.push(Math.max(final.at(-1) ?? 0, x + (final.at(-2) ?? 0)));
+    return { cells, final, maxWrites: cells.length };
+  }),
+);
+dynamic(
+  "Best stretch",
+  "Send the largest sum of a nonempty contiguous segment. Use at most N reads.",
+  22,
+  traverse + " SEND",
+  "ABC",
+  "Initialize both records from cell 0. B is the best segment ending here. Discard its previous sum if negative, then add the new value. C is the best B seen anywhere. An all-negative rack still needs one element.",
+  batches([[-4, 3, -1, 5, -9, 6], [-8, -2, -7], [-6], [0], [2, -3, 5, -6, 9]], series, cells => {
+    let ending = cells[0], best = ending;
+    for (const x of cells.slice(1)) {
+      ending = Math.max(0, ending) + x;
+      best = Math.max(best, ending);
+    }
+    return { cells, expected: [best], maxReads: cells.length };
+  }),
+  true,
+);
+dynamic(
+  "Cut to size",
+  "Cell i pays for length i. Maximize each price by cutting. Use at most N − 1 writes.",
+  28,
+  traverse,
+  "ABCD",
+  "Cell 0 is worth 0. Work from short to long. Start with the uncut price in D. Try splitting A into B and A − B. Both shorter lengths already hold their best revenues. Write the winner once.",
+  batches([[0, 2, 5, 7, 8, 10, 13, 14], [0, 3], [0, 0, 0, 0], [0, 1, 3, 9, 27], [0, 4, 5, 6, 7]], add => {
+    series(a => { if (a.length < 8) add([0, ...a.map(x => x + 9)]); });
+  }, cells => {
+    const final = [0];
+    for (let i = 1; i < cells.length; i++)
+      final.push(Math.max(...cells.slice(1, i + 1).map((price, k) => price + final[i - k - 1])));
+    return { cells, final, maxWrites: cells.length - 1 };
+  }),
+);
+dynamic(
+  "Knapsack",
+  "IN gives (weight, value) pairs. Maximize value for each capacity i. Use each item once at most.",
+  25,
+  "TAKE " + traverse,
+  "ABCD",
+  "Cell i holds the best value for a total weight of at most i. For weight B and value C, compare cell A with C plus cell A − B. Visit capacities from high to low so the same item cannot be packed twice.",
+  batches([[7, 2, 3, 3, 4, 4, 5, 5, 8], [5, 2, 7], [6, 2, 5, 2, 5], [1, 2, 9], [0, 1, 4], [4, 4, 7, 2, 4, 2, 4]], add => {
+    series(a => {
+      for (const capacity of [a.length - 1, 7])
+        add([capacity, ...a.flatMap((x, i) => [1 + (Math.abs(x) % 6), 1 + Math.abs(a[(i + 1) % a.length])])]);
+    });
+  }, ([capacity, ...input]) => {
+    const cells = Array(capacity + 1).fill(0);
+    let final = [...cells];
+    for (let k = 0; k < input.length; k += 2) {
+      const w = input[k], v = input[k + 1];
+      final = final.map((best, i) => i < w ? best : Math.max(best, v + final[i - w]));
+    }
+    return { input, cells, final };
+  }),
+);
+
 // Display numbers, not save IDs. Retain the short development routes.
 const after = {
   Orientation: [],
@@ -1473,6 +1616,7 @@ const after = {
   Procedures: [56],
   Search: [45],
   Permutations: [48],
+  "Dynamic programming": [45],
 };
 for (const l of levels)
   l.requires = l.i % 6 ? [l.i - 1] : after[wings[l.wing]].map((n) => n - 1);

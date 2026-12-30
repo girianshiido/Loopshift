@@ -1,12 +1,18 @@
 # Loopshift
 
-[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v0.7.0
+[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v0.8.0
 
 A programming puzzle game starring Milo, the last scientist on shift. Build a program by dragging blocks into the editor. Tap a table or line to bind a reference. Run the program, step through it in either direction or use the lightning bolt to check all batches instantly.
 
-There are 78 missions. Complete Orientation to open Arithmetic, Logic, Data handling, Sorting, Indexed memory and Stacks. Missions 09 and 12 open Sequences and Number theory. Complete Indexed memory (43–48) to open Array sorting (49–54) and Permutations (73–78). Full scan (45) opens Search (67–72). Finish Return to sender (56) to open Procedures (61–66). Drafts and progress stay in the current browser. [Guest play](https://girianshiido.github.io/Loopshift/?guest) starts a separate unsaved session.
+There are 84 missions. Complete Orientation to open Arithmetic, Logic, Data handling, Sorting, Indexed memory and Stacks. Missions 09 and 12 open Sequences and Number theory. Complete Indexed memory (43–48) to open Array sorting (49–54) and Permutations (73–78). Full scan (45) opens Search (67–72) and Dynamic programming (79–84). Finish Return to sender (56) to open Procedures (61–66). Drafts and progress stay in the current browser. [Guest play](https://girianshiido.github.io/Loopshift/?guest) starts a separate unsaved session.
 
 [Practice mode](https://girianshiido.github.io/Loopshift/?practice) opens all missions in an isolated session. Append a mission number, e.g. [practice 67](https://girianshiido.github.io/Loopshift/?practice=67), to start there directly. The ordinary campaign keeps its 0.4 development prerequisites. Practice neither reads nor writes campaign saves.
+
+## Dynamic programming
+
+[Practice 79](https://girianshiido.github.io/Loopshift/?practice=79) starts with runs of ones. The next five missions count paths around blocked cells, optimize nonadjacent shifts, find the maximum nonempty subarray sum, optimize rod cutting and solve 0/1 knapsack for every capacity. The first two test all valid binary racks through length eight. Independent checks enumerate answers for all six missions.
+
+The grid button on every indexed mission compares the original rack with its current contents. Gold marks the active cell. Changed values appear in mint. A solid highlight shows the value changed at this step. On permutation missions the cycle diagram is still available beside the grid.
 
 ## Permutations
 
@@ -15,6 +21,8 @@ There are 78 missions. Complete Orientation to open Arithmetic, Logic, Data hand
 Tap the three connected dots to switch between the lab and the original cycles. The highlighted index follows Milo’s rack accesses. The value in the caption and the contents of his hand reflect the current step, even after a write. Rewind to inspect an earlier state.
 
 ## Debugging
+
+After two recorded steps, pause or test instantly to reveal a history slider. Drag it in either direction and resume at any recorded instruction. Back, step, breakpoints and calls share this history. A new test, a reset or an edit starts a new trace. Reviewing a past step preserves earned stars.
 
 Use ‹ and › to browse batches without changing the program or its breakpoints. Tap the test number to return to the example. A failing test stays selected while you edit, undo, reset or step. A successful run must still pass every test. Opening a mission starts with its example.
 
