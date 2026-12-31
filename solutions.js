@@ -1,5 +1,5 @@
-import { grid, size } from "./slots.js?v=1.6.0";
-import { branches, memory } from "./engine.js?v=1.6.0";
+import { grid, size } from "./slots.js?v=1.7.0";
+import { branches, usesOperand } from "./engine.js?v=1.7.0";
 
 export const MAX_SOLUTIONS = 6;
 export const MAX_NAME = 24;
@@ -15,7 +15,7 @@ export const activeSolution = book => book.entries.find(e=>e.id===book.active);
 function signature(rows) {
   const addresses = new Map(rows.map((r,i)=>[r.id,i]));
   return JSON.stringify(rows.flatMap((r,i)=>r.op ? [[i,r.op,
-    memory.includes(r.op)?[r.table??null,!!r.indirect]:null,
+    usesOperand(r)?[r.table??null,!!r.indirect]:null,
     r.op==="IF"?r.cond:null,r.op==="REPEAT"?r.n:null,
     branches.includes(r.op)?(addresses.get(r.target)??null):null]] : []));
 }

@@ -1067,7 +1067,7 @@ const oldCampaign = {at:43,name:"Pre-audit",speed:4,
     28:{size:27,steps:1740,shortest:oldMedian,fastest:oldMedian},
     43:{size:5,steps:1420,shortest:oldPatch,fastest:oldPatch}}};
 const migrated = imported(exported(oldCampaign),0);
-assert.equal(migrated.revision,4);
+assert.equal(migrated.revision,5);
 assert.equal(migrated.at,43);
 assert.equal(migrated.name,"Pre-audit");
 assert.equal(migrated.speed,4);

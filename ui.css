@@ -1748,20 +1748,23 @@ dialog.atlas {
   letter-spacing: -.08em;
   align-self: end;
   color: #fff3da;
-  transform: skewX(-8deg);
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+  font-style: italic;
   text-shadow: 0 .055em #7d5037, 0 .13em .32em #020d19ad;
   padding: 0 .08em .12em 0;
 }
-#wordmark span { color: var(--mint); text-shadow: 0 .055em #146960, 0 .13em .32em #020d19ad; }
+#wordmark .logoLoop { display:inline-flex; align-items:baseline; flex:none; gap:.045em; color:var(--mint); letter-spacing:-.05em; text-shadow:0 .055em #146960,0 .13em .32em #020d19ad; }
+#wordmark .logoShift { color:inherit; }
 #wordmark svg {
-  width: 1.15em;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 13;
-  overflow: visible;
-  margin: 0 .035em 0 .048em;
-  vertical-align: -.026em;
-  filter: drop-shadow(0 .055em #146960);
+  display:block;
+  flex:none;
+  width:1.16em;
+  height:.64em;
+  align-self:center;
+  overflow:hidden;
+  margin:0 .025em 0 .025em;
 }
 #hero {
   grid-area: art;
@@ -2355,3 +2358,86 @@ dialog.annotationsDialog { width:min(94vw,545px); padding:1.1rem; overflow:auto;
 /* EQ may use a third chip in the editor. Keep the jump target readable. */
 .rowInstruction .block:has([data-arg=cond]):has([data-arg=table]) .arg[data-arg=table] { flex:0 1 auto; min-width:1.75ch; }
 .rowInstruction .block .arg[data-arg=cond],.rowInstruction .block .arg[data-arg=target] { flex:none; }
+
+/* Benchmarking is an optional, scrollable comparison view. No new permanent
+   toolbar takes space from the lab or editor. */
+dialog.comparisonDialog { width:min(94vw,820px); max-height:93dvh; padding:1.2rem; overflow:auto; }
+.comparisonDialog article { min-width:0; display:block; }
+.comparisonHeading h2 { margin:.18em 1.4em .6em 0; }
+.compareSelectors,.compareCards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55rem; }
+.compareSelector { display:flex; align-items:center; gap:.4rem; min-width:0; }
+.comparisonDialog select,.comparisonDialog input {
+  min-width:0; color:#e7f6f7; border:1px solid #446275; background:#0f2738;
+  border-radius:8px; padding:.45em; font:inherit; font-size:max(16px,.88rem);
+}
+.compareSelector select { flex:1; width:0; }
+.seriesKey { display:inline-grid; place-items:center; font:750 .8rem ui-monospace,Menlo,monospace; width:1.5rem; height:1.5rem; flex:none; border-radius:5px; background:#1b3d4d; }
+.series0 { color:var(--mint); }
+.series1 { color:var(--gold); }
+.compareCards { margin-top:.6rem; }
+.compareCard { min-width:0; display:flex; flex-wrap:wrap; align-items:center; gap:.4em; border:1px solid #315365; background:#163448; border-radius:9px; padding:.5rem; }
+.compareCard strong { font-size:.88rem; font-variant-numeric:tabular-nums; }
+.compareCard small { width:100%; text-transform:none; letter-spacing:0; font-size:.75em; color:#ffb1a1; overflow-wrap:anywhere; }
+.compareCoverage { margin:.55em 0; color:var(--dim); font-size:.84em; }
+.compareCoverage strong { color:#e6f4f4; }
+.compareBars { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.4rem; }
+.compareBar { border:1px solid #2e4d60; border-radius:9px; padding:.45rem .55rem; background:#102a3b; min-width:0; }
+.compareBar h3 { margin:0 0 .24rem; font-size:.8rem; color:#d5e5ee; font-weight:650; }
+.compareBarRow { display:grid; grid-template-columns:1.2rem minmax(0,1fr) auto; align-items:center; gap:.36em; margin:.1rem 0; }
+.compareBarRow .seriesKey { width:1.1rem; height:1.1rem; background:transparent; }
+.compareTrack { height:.65rem; border-radius:4px; background:#244253; overflow:hidden; }
+.compareTrack i { display:block; background:var(--series); width:var(--pct); height:100%; border-radius:4px; }
+.compareBarRow strong { min-width:2ch; font:650 clamp(.72rem,2.4vw,.9rem) ui-monospace,Menlo,monospace; text-align:right; }
+.chartPanel { border:1px solid #315365; border-radius:10px; background:#102a3b; margin-top:.65rem; padding:.6rem; min-width:0; }
+.compareChartControls { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.35rem; }
+.compareChartControls label { display:grid; gap:.18rem; min-width:0; font-size:.75em; color:var(--dim); }
+.compareChartControls select { width:100%; }
+.compareDelta { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:.2rem .7rem; margin:.55rem 0 .15rem; }
+.compareDelta strong { color:#edf8f7; font-size:.91rem; }
+.compareDelta span { color:var(--dim); font-size:.78rem; }
+.performanceChart { display:block; width:100%; height:auto; max-height:280px; overflow:visible; font:11.5px system-ui,sans-serif; }
+.performanceChart text { fill:#b4cfdb; font-variant-numeric:tabular-nums; }
+.performanceChart .axisCaption { fill:#ddedf1; font-weight:650; }
+.chartGrid { stroke:#284859; stroke-width:.8; }
+.chartAxis { stroke:#638394; stroke-width:1; fill:none; }
+.chartCursor { stroke:#c8dfea; stroke-width:1; stroke-dasharray:3 3; opacity:.65; }
+.performanceChart [data-group] { cursor:pointer; outline:none; }
+.performanceChart [data-group]:hover,.performanceChart [data-group]:focus-visible { fill:#d6e8ed12; stroke:#d6e8ed66; }
+.compareGroup { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:.2em .65em; color:var(--dim); font-size:.78em; padding:.3em .2em; }
+.compareGroup strong { font-variant-numeric:tabular-nums; display:flex; gap:1em; }
+.compareData { color:var(--dim); font-size:.8rem; margin-top:.35rem; }
+.compareData summary { cursor:pointer; }
+.compareData table,.compareCaseTable { width:100%; margin:.35em 0; font-variant-numeric:tabular-nums; }
+.compareData th,.compareData td,.compareCaseTable th,.compareCaseTable td { text-align:right; padding:.3em .4em; }
+.compareData th:first-child,.compareCaseTable th:first-child { text-align:left; }
+.compareCaseHead { display:flex; align-items:center; justify-content:space-between; margin:.85rem 0 .25rem; gap:.3em; }
+.compareCaseHead h3 { margin:0; font-size:1rem; }
+.comparisonDialog button { min-height:2.2rem; background:#24475b; border:1px solid #36596b; font-size:.82rem; padding:.4rem .6rem; }
+.comparisonDialog #compareNumber { width:5rem; user-select:text; -webkit-user-select:text; }
+.comparisonDialog #compareCaseForm { flex-wrap:wrap; }
+.compareCaseData { display:grid; gap:.18em; overflow-wrap:anywhere; font:.8rem ui-monospace,Menlo,monospace; color:#d8e6ed; }
+.compareCaseData b { color:#a0c8d9; }
+.compareCaseFlags { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45rem; margin-top:.4rem; }
+.compareCaseFlags>div { display:flex; align-items:center; gap:.35rem; flex-wrap:wrap; padding:.4rem; border-radius:7px; background:#142f40; font-size:.8rem; }
+.compareCaseFlags em,.compareCaseFlags small { flex:1 0 100%; font-size:.76rem; font-style:normal; overflow-wrap:anywhere; text-transform:none; letter-spacing:0; }
+.compareCaseFlags em,.compareWarning { color:#ffb1a1; }
+.compareFootnote,.compareWarning { font-size:.78em; margin:.5em 0; }
+.compareFootnote { color:var(--dim); }
+.compareFooter { display:flex; justify-content:space-between; flex-wrap:wrap; gap:.4rem; margin-top:.7rem; }
+.benchmarkProgress { padding:.9rem 0; display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; }
+.benchmarkProgress progress { flex:1; min-width:5rem; height:.5rem; accent-color:var(--mint); }
+.emptyCompare { padding:2em .5em; text-align:center; color:var(--dim); }
+.solutionActions button { flex:1 1 auto; }
+.labReportActions { flex-wrap:wrap; }
+.labReportActions #pinLab,.labReportActions #compareLab { color:var(--mint); }
+@media(max-width:440px){
+  dialog.comparisonDialog { padding:.75rem; }
+  .compareChartControls { gap:.22rem; }
+  .compareChartControls select { padding:.4em .2em; }
+  .compareBarRow { gap:.18em; }
+  .compareBar { padding:.35rem; }
+  .compareBar h3 { font-size:.74rem; }
+  .compareCard { padding:.35rem; }
+  .compareCard strong { font-size:.78rem; }
+  .chartPanel { padding:.35rem; }
+}

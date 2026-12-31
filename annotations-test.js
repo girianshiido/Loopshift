@@ -104,7 +104,7 @@ assert.equal(game.programs[mission.i][1].comment,"Save a copy");
 assert.equal(activeSolution(book).aliases.A,"copy");
 const restored=imported(exported(game),0);
 assert.deepEqual(JSON.parse(exported(restored)),JSON.parse(exported(game)));
-assert.equal(restored.revision,4);
+assert.equal(restored.revision,5);
 assert.equal(restored.solutions[mission.i].entries[1].rows[1].comment,"Experiment");
 assert.equal(restored.solved[mission.i].fastestAliases.A,"copy");
 const stars=starCount(mission.i,game.solved[mission.i]);
@@ -123,7 +123,7 @@ for(const row of old.programs[mission.i])delete row.comment;
 delete old.solved[mission.i].shortestAliases;delete old.solved[mission.i].fastestAliases;
 for(const k of ["shortest","fastest"])for(const r of old.solved[mission.i][k])delete r.comment;
 const upgraded=imported(exported(old),0);
-assert.equal(upgraded.revision,4);assert.equal(upgraded.solutions[mission.i].entries.length,2);
+assert.equal(upgraded.revision,5);assert.equal(upgraded.solutions[mission.i].entries.length,2);
 assert.equal(upgraded.solutions[mission.i].active,1);
 assert.deepEqual(upgraded.solutions[mission.i].entries[0].result,savedResult);
 assert.equal(upgraded.solutions[mission.i].entries[0].aliases,undefined);
@@ -135,7 +135,7 @@ assert(recoverDamaged(bad,0).game.programs[mission.i]);
 // Existing free-lab backups load; version 2 preserves metadata in backups and
 // autosave. Bad or concurrent writes cannot overwrite another draft.
 const oldLab={...lab,version:1};delete oldLab.aliases;
-assert.equal(cleanLab(oldLab).version,2);
+assert.equal(cleanLab(oldLab).version,3);
 assert.deepEqual(cleanLab(oldLab).aliases,{});
 const sample={...lab,aliases:{A:"index",B:"sum"},program:annotated};
 assert.equal(cleanLab(sample).program[3].comment,"Section 3");

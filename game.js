@@ -1,13 +1,15 @@
-import { ALIAS_LIMIT, COMMENT_LIMIT, cleanAliases, withComment, namedOperand, hasRow, sameExecution } from "./annotations.js?v=1.6.0";
-import { MAX_SOLUTIONS, MAX_NAME, ensureSolutions, activeSolution, solutionGrid, solutionSize, saveDraft, recordResult, selectSolution, createSolution, duplicateSolution, renameSolution, deleteSolution, restoreBest } from "./solutions.js?v=1.6.0";
-import { labLevel, labStorage } from "./sandbox.js?v=1.6.0";
-import { setupLab } from "./lab-ui.js?v=1.6.0";
-import { inspectSuite, reviewOrder, reviewCase, starCount, campaignOverview, matchesMission } from "./review.js?v=1.6.0";
-import { Trace, memoryView, watchHit, BreakpointGate } from "./trace.js?v=1.6.0";
-import { cycleDiagram, routeDiagram } from "./cycles.js?v=1.6.0";
-import { targets } from "./targets.js?v=1.6.0";
-import { grid, erase, put, size, gaps, closeGaps, remapBreakpoints } from "./slots.js?v=1.6.0";
-import { levels, wings, readTree, available, missingWings, wingLevels, missionOrder, nextMission } from "./levels.js?v=1.6.0";
+import { setupComparison } from "./compare-ui.js?v=1.7.0";
+import { snapshotProgram } from "./compare.js?v=1.7.0";
+import { ALIAS_LIMIT, COMMENT_LIMIT, cleanAliases, withComment, namedOperand, hasRow, sameExecution } from "./annotations.js?v=1.7.0";
+import { MAX_SOLUTIONS, MAX_NAME, ensureSolutions, activeSolution, solutionGrid, solutionRows, solutionSize, saveDraft, recordResult, selectSolution, createSolution, duplicateSolution, renameSolution, deleteSolution, restoreBest } from "./solutions.js?v=1.7.0";
+import { labLevel, labStorage } from "./sandbox.js?v=1.7.0";
+import { setupLab } from "./lab-ui.js?v=1.7.0";
+import { inspectSuite, reviewOrder, reviewCase, starCount, campaignOverview, matchesMission } from "./review.js?v=1.7.0";
+import { Trace, memoryView, watchHit, BreakpointGate } from "./trace.js?v=1.7.0";
+import { cycleDiagram, routeDiagram } from "./cycles.js?v=1.7.0";
+import { targets } from "./targets.js?v=1.7.0";
+import { grid, erase, put, size, gaps, closeGaps, remapBreakpoints } from "./slots.js?v=1.7.0";
+import { levels, wings, readTree, available, missingWings, wingLevels, missionOrder, nextMission } from "./levels.js?v=1.7.0";
 import {
   start,
   step,
@@ -15,16 +17,16 @@ import {
   branches,
   usesOperand,
   writable,
-} from "./engine.js?v=1.6.0";
-import { icon, help } from "./icons.js?v=1.6.0";
-import { display, travel } from "./scene.js?v=1.6.0";
+} from "./engine.js?v=1.7.0";
+import { icon, help } from "./icons.js?v=1.7.0";
+import { display, travel } from "./scene.js?v=1.7.0";
 const $ = (id) => document.getElementById(id);
 const dialog = document.querySelector("dialog"),
   article = document.querySelector("article");
 const pad = (n) => String(n).padStart(2, "0");
-import { campaigns, fresh, imported, exported, resume, resumePlan, recoverDamaged } from "./saves.js?v=1.6.0";
-import { themeFor } from "./soundtrack.js?v=1.6.0";
-import { soundButtons, cue, notice, musicScene, updateGuard } from "./app.js?v=1.6.0";
+import { campaigns, fresh, imported, exported, resume, resumePlan, recoverDamaged } from "./saves.js?v=1.7.0";
+import { themeFor } from "./soundtrack.js?v=1.7.0";
+import { soundButtons, cue, notice, musicScene, updateGuard } from "./app.js?v=1.7.0";
 const params = new URLSearchParams(location.search);
 const practice = params.has("practice");
 const guest = practice || params.has("guest");
@@ -58,6 +60,8 @@ let report = null, checking = null, heatmap = false;
 let aliases = {};
 const currentReport = () => report?.code === code ? report : null;
 let mapFilter = "all";
+let disposeComparison=null;
+function cancelComparison(){disposeComparison?.();disposeComparison=null;}
 function save() {
   if (freeLab) {
     labDraft = {...labDraft,program:code,aliases,speed:data.speed,selected:Math.max(0,l.tests.indexOf(test))};
@@ -776,13 +780,13 @@ function scores() {
   const best = saved?.legacy ? undefined : saved;
   const [lines, steps] = targets[l.i];
   const checked = currentReport();
-  const active = activeSolution(ensureSolutions(data,l));
+  const book=ensureSolutions(data,l),active = activeSolution(book);
   popup(`<small>Optimization · ${pad(l.number)}</small><h2>${l.name} <strong class="stars">${stars(l.i)}</strong></h2>
  <p>${saved?.legacy ? "Cleared in an earlier version. Replay to earn the updated optimization stars. Your previous program is preserved in the exported save." : "One star for solving the mission. Earn the other two independently, even with different programs."}</p>
  <table><thead><tr><th></th><th>Goal</th><th>Best</th><th>Current</th></tr></thead><tbody>
  <tr><th>Blocks</th><td>≤ ${lines}</td><td>${best?.size ?? "—"}</td><td>${size(code)}</td></tr>
  <tr><th>Steps</th><td>≤ ${steps}</td><td>${best?.steps ?? "—"}</td><td>${checked?.allPass ? checked.steps : active.result?.passed===l.tests.length ? active.result.steps ?? "—" : "—"}</td></tr></tbody></table>
- <p>Steps count all ${l.tests.length} tests. Blank lines cost nothing.</p><button id="manageSolutions" class="restore">Solutions</button> ${checked ? '<button id="reviewScores" class="restore">Test report</button>' : ""}
+ <p>Steps count all ${l.tests.length} tests. Blank lines cost nothing.</p><button id="manageSolutions" class="restore">Solutions</button> ${book.entries.length>1?'<button id="compareScores" class="restore">'+icon("compare")+' Compare</button>':""} ${checked ? '<button id="reviewScores" class="restore">Test report</button>' : ""}
  ${["shortest", "fastest"]
    .filter((k) => best?.[k])
    .map(
@@ -791,6 +795,7 @@ function scores() {
    )
    .join("")}`);
   $("manageSolutions").onclick=solutions;
+  if($("compareScores"))$("compareScores").onclick=openComparison;
   if ($("reviewScores")) $("reviewScores").onclick = testBrowser;
   article.querySelectorAll("[data-best]").forEach(
     (b) =>
@@ -990,9 +995,10 @@ function instant() {
   conclude();
 }
 function popup(html, atlas = false) {
+  cancelComparison();
   cancelCheck();
   pause();
-  dialog.classList.remove("reviewDialog","labSetupDialog","solutionsDialog","annotationsDialog");
+  dialog.classList.remove("reviewDialog","labSetupDialog","solutionsDialog","annotationsDialog","comparisonDialog");
   if (!onTitle) update();
   dialog.classList.toggle("atlas", atlas);
   article.innerHTML = html;
@@ -1103,6 +1109,7 @@ function solutions(message="") {
     '<div class="solutionList">'+cards+'</div><div class="solutionActions">'+
     '<button id="newSolution" '+(full?"disabled":"")+'>'+icon("plus")+' New</button>'+
     '<button id="duplicateSolution" '+(full?"disabled":"")+'>'+icon("duplicate")+' Duplicate current</button>'+
+    '<button id="compareSolutions" '+(book.entries.length<2?"disabled":"")+'>'+icon("compare")+' Compare</button>'+
     '</div><p class="solutionFoot" role="status">'+escapeText(message||(full?"All slots used. Delete one to create another.":"Mission stars and records are shared. Each program is saved separately."))+'</p>');
   dialog.classList.add("solutionsDialog");
   article.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{
@@ -1111,6 +1118,7 @@ function solutions(message="") {
   });
   $("newSolution").onclick=()=>{if(createSolution(data,l))switchEditor();};
   $("duplicateSolution").onclick=()=>{if(duplicateSolution(data,l))switchEditor();};
+  $("compareSolutions").onclick=openComparison;
   article.querySelectorAll("[data-rename]").forEach(b=>b.onclick=()=>{
     const entry=book.entries.find(e=>e.id===+b.dataset.rename);
     popup('<h2>Rename solution</h2><form id="solutionRename"><input aria-label="Solution name" required maxlength="'+MAX_NAME+'"><button class="primary">Save</button></form><button id="cancelSolution">Cancel</button>');
@@ -1136,6 +1144,36 @@ function solutions(message="") {
   });
 }
 $("solutions").onclick=()=>solutions();
+function pinBaseline(){
+  if(!freeLab||!size(code))return;
+  labDraft={...labDraft,baseline:snapshotProgram(code,aliases)};
+  save();
+  testBrowser();
+}
+function openComparison(){
+  if(onTitle)return;
+  let candidates,initial;
+  if(freeLab){
+    if(!labDraft.baseline)return;
+    candidates=[
+      {id:"baseline",name:"Baseline",...snapshotProgram(labDraft.baseline.program,labDraft.baseline.aliases)},
+      {id:"current",name:"Current",...snapshotProgram(code,aliases)}
+    ];
+    initial=["baseline","current"];
+  }else{
+    const book=ensureSolutions(data,l);
+    if(book.entries.length<2)return;
+    candidates=book.entries.map(entry=>({id:String(entry.id),name:entry.name,...snapshotProgram(solutionRows(data,l,entry),entry.aliases)}));
+    const other=book.entries.filter(e=>e.id!==book.active).sort((a,b)=>
+      Number(b.result?.passed===l.tests.length)-Number(a.result?.passed===l.tests.length)||(a.result?.steps??Infinity)-(b.result?.steps??Infinity))[0];
+    initial=[String(other.id),String(book.active)];
+  }
+  popup("");
+  dialog.classList.add("comparisonDialog");
+  disposeComparison=setupComparison(article,{level:l,candidates,initial,selected:l.tests.indexOf(test),
+    onBack:freeLab?testBrowser:solutions,onReplaceBaseline:freeLab&&size(code)?pinBaseline:null});
+}
+
 const sample = values => {
   if (!values?.length) return "∅";
   return values.slice(0,6).map(v=>escapeText(v ?? "·")).join(" ") +
@@ -1195,8 +1233,10 @@ function testBrowser() {
         <div class="caseList">${list || '<div class="noCases">No failed tests.</div>'}</div>
         <div class="reportPages"><button id="reportPrev" aria-label="Previous page" ${page===0?"disabled":""}>‹</button><small>${order.length ? page*pageSize+1 : 0}–${Math.min(order.length,(page+1)*pageSize)} / ${order.length}</small><button id="reportNext" aria-label="Next page" ${page+1>=pages?"disabled":""}>›</button></div>`;
     }
-    article.innerHTML = `<div class="reportHeading"><small>${freeLab?"Free lab":pad(l.number)+" · "+escapeText(l.name)}</small><h2>${r?(freeLab?"Experiment report":"Test report"):(freeLab?"Experiment cases":"Test cases")}</h2></div>${metrics}${tabs}${body}${freeLab?'<div class="labReportActions"><button id="setupFromCases" class="restore">Edit cases</button><button id="clearLabCode" title="Clear code (undoable)" '+(size(code)?'':'disabled')+'>Clear code</button></div>':""}`;
+    article.innerHTML = `<div class="reportHeading"><small>${freeLab?"Free lab":pad(l.number)+" · "+escapeText(l.name)}</small><h2>${r?(freeLab?"Experiment report":"Test report"):(freeLab?"Experiment cases":"Test cases")}</h2></div>${metrics}${tabs}${body}${freeLab?'<div class="labReportActions"><button id="setupFromCases" class="restore">Edit cases</button><button id="clearLabCode" title="Clear code (undoable)" '+(size(code)?'':'disabled')+'>Clear code</button>'+(labDraft.baseline?'<button id="compareLab" class="restore">'+icon("compare")+' Compare</button>':'<button id="pinLab" class="restore" '+(size(code)?'':'disabled')+'>'+icon("pin")+' Pin baseline</button>')+'</div>':""}`;
     if($("setupFromCases"))$("setupFromCases").onclick=editLab;
+    if($("pinLab"))$("pinLab").onclick=pinBaseline;
+    if($("compareLab"))$("compareLab").onclick=openComparison;
     if($("clearLabCode"))$("clearLabCode").onclick=()=>{dialog.close();edit(grid([],l.limit));};
     article.querySelectorAll("[data-review-filter]").forEach(b=>b.onclick=()=>{
       filter=b.dataset.reviewFilter;
@@ -1327,7 +1367,7 @@ $("hint").onclick = () =>
 $("guide").onclick = () =>
   popup(
     (freeLab
-      ? "<small>Field guide</small><h2>Free lab</h2><p>Set up one or more independent cases using the pencil. Each run starts with your original IN, registers and rack. Unchecked output and rack goals are observed rather than judged. You may finish with unused inputs or samples on the data stack; every CALL must still return.</p><p><b>LOAD A</b> reads a register; <b>LOAD [A]</b> reads a rack cell. N is read-only and contains the rack length. The data and return stacks can be inspected with the stack button.</p><p><b>Run</b> animates the selected case; the lightning bolt runs all cases and opens an inspectable report from the result button. No stars or campaign progress are awarded.</p>"
+      ? "<small>Field guide</small><h2>Free lab</h2><p>Set up one or more independent cases using the pencil. Each run starts with your original IN, registers and rack. Unchecked output and rack goals are observed rather than judged. You may finish with unused inputs or samples on the data stack; every CALL must still return.</p><p><b>LOAD A</b> reads a register; <b>LOAD [A]</b> reads a rack cell. N is read-only and contains the rack length. The data and return stacks can be inspected with the stack button.</p><p><b>Run</b> animates the selected case; the lightning bolt runs all cases and opens an inspectable report from the result button. No stars or campaign progress are awarded. Pin a baseline from the experiment report, edit your program, then compare both on the same cases.</p>"
       : l.symbolic
       ? "<small>Field guide</small><h2>"+wings[l.wing]+"</h2><p>A word is a sequence of individual samples, including the empty word ∅. Process it one symbol at a time. Case-sensitive equality never converts numbers into letters.</p>"+(l.automaton?"<p>An automaton is a finite collection of states. Each symbol chooses the next state; at the end, accepting states send 1 and rejecting states send 0 (unless the mission requests another result). A state can be a position in the program, not necessarily a number in memory.</p>":"")+(l.indexed?"<p>The rack is a read-only sequence. A bracketed operand refers to the cell at the register’s index. N is its length.</p>":"")
       : l.linked
@@ -1376,9 +1416,10 @@ $("guide").onclick = () =>
         .join("") +
       "<p>⚡ Test instantly · Space to run or pause · F10 to step.</p>",
   );
-$("close").onclick = () => dialog.close();
+dialog.addEventListener("close",()=>{if(!dialog.open)cancelComparison();});
+$("close").onclick = () => {cancelComparison();dialog.close();};
 dialog.onclick = (e) => {
-  if (e.target === dialog) dialog.close();
+  if (e.target === dialog) {cancelComparison();dialog.close();}
 };
 $("compact").onclick = () => {
   const next = closeGaps(code);

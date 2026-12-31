@@ -1,4 +1,4 @@
-import { cleanAliases, cleanComment } from "./annotations.js?v=1.6.0";
+import { cleanAliases, cleanComment } from "./annotations.js?v=1.7.0";
 // The free laboratory is intentionally separate from the campaign and its stars.
 export const LAB_KEY = "loopshift-free-lab-v1";
 export const LAB_LIMIT = 96, CASE_LIMIT = 8, INPUT_LIMIT = 128, RACK_LIMIT = 16;
@@ -39,7 +39,7 @@ export function parseBudget(text,field) {
   return n;
 }
 export function initialLab() {
-  return {version:2, speed:1, selected:0, program:[], aliases:{}, config:{
+  return {version:3, speed:1, selected:0, program:[], aliases:{}, config:{
     ram:{A:0,B:1,C:0,D:0}, readOnly:false, cases:[
       {input:[7,-3,4],cells:[4,1,3,2],expected:null,final:null,maxReads:null,maxWrites:null}
     ]
@@ -78,12 +78,10 @@ export function labLevel(config) {
       ...(t.maxWrites!==null?{maxWrites:t.maxWrites}:{})
     }))};
 }
-export function cleanLab(source) {
-  check(object(source) && [1,2].includes(source.version),"Not a Loopshift free lab backup.");
-  const config=cleanConfig(source.config), rows=source.program;
+function cleanProgram(rows) {
   check(Array.isArray(rows) && rows.length<=LAB_LIMIT,"Invalid lab program.");
   const ids=new Set();
-  const program=rows.map(row=>{
+  return rows.map(row=>{
     check(object(row),"Invalid instruction.");
     const {id,op,table,cond,n,target,indirect}=row;
     check(integer(id)&&id>=0&&id<1e9&&!ids.has(id),"Invalid line address.");
@@ -97,7 +95,16 @@ export function cleanLab(source) {
     const comment=cleanComment(row.comment);
     return {id,op,table,cond,n,target,indirect,...(comment?{comment}:{})};
   });
-  return {version:2,config,program,aliases:cleanAliases(source.aliases,{...config.ram,N:null}),speed:[1,2,4,8,32].includes(source.speed)?source.speed:1,
+}
+export function cleanLab(source) {
+  check(object(source) && [1,2,3].includes(source.version),"Not a Loopshift free lab backup.");
+  const config=cleanConfig(source.config), program=cleanProgram(source.program), ram={...config.ram,N:null};
+  let baseline;
+  if(source.baseline!==undefined){
+    check(object(source.baseline),"Invalid comparison baseline.");
+    baseline={program:cleanProgram(source.baseline.program),aliases:cleanAliases(source.baseline.aliases,ram)};
+  }
+  return {version:3,config,program,aliases:cleanAliases(source.aliases,ram),...(baseline?{baseline}:{}),speed:[1,2,4,8,32].includes(source.speed)?source.speed:1,
     selected:integer(source.selected)&&source.selected>=0&&source.selected<config.cases.length?source.selected:0};
 }
 

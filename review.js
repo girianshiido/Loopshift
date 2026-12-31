@@ -1,6 +1,6 @@
-import { start, step, validate } from "./engine.js?v=1.6.0";
-import { missionOrder, available } from "./levels.js?v=1.6.0";
-import { targets } from "./targets.js?v=1.6.0";
+import { start, step, validate } from "./engine.js?v=1.7.0";
+import { missionOrder, available } from "./levels.js?v=1.7.0";
+import { targets } from "./targets.js?v=1.7.0";
 
 export function starCount(i, record) {
   if (!record) return 0;
@@ -42,7 +42,7 @@ export function profileBatch(code,level,test,hits=Array(code.length).fill(0)) {
   }
   return {passed:s.done&&!s.error,steps:s.steps,reads:s.reads,writes:s.writes,
     stack,calls,error:s.error,last:s.last,
-    ...(test.free ? {actual:s.out,finalRack:test.cells.map((_,i)=>s.ram["@"+i])} : {})};
+    ...(test.free ? {consumed:s.read,actual:s.out,finalRack:test.cells.map((_,i)=>s.ram["@"+i])} : {})};
 }
 
 const pause = () => new Promise(resolve=>setTimeout(resolve,0));

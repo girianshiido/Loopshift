@@ -1,7 +1,7 @@
-import { cleanAliases, cleanComment } from "./annotations.js?v=1.6.0";
-import { levels, available, missionOrder, revisionIds, newGoalIds, wingLevels } from "./levels.js?v=1.6.0";
-import { MAX_SOLUTIONS, MAX_NAME } from "./solutions.js?v=1.6.0";
-import { run } from "./engine.js?v=1.6.0";
+import { cleanAliases, cleanComment } from "./annotations.js?v=1.7.0";
+import { levels, available, missionOrder, revisionIds, newGoalIds, wingLevels } from "./levels.js?v=1.7.0";
+import { MAX_SOLUTIONS, MAX_NAME, bestResult } from "./solutions.js?v=1.7.0";
+import { run } from "./engine.js?v=1.7.0";
 
 const revised = new Set(revisionIds), newGoal = new Set(newGoalIds);
 // Validate archived code against the original mission, not a new palette/cap.
@@ -35,7 +35,7 @@ const previousRules = {
 const key = "loopshift-campaigns";
 const legacy = "loopshift-v1";
 export const fresh = (slot) => ({
-  revision: 4, archive: {}, solutions: {}, at: 0, afterWin: false, speed: 1, programs: {}, solved: {}, name: "Milo " + (slot + 1),
+  revision: 5, archive: {}, solutions: {}, at: 0, afterWin: false, speed: 1, programs: {}, solved: {}, name: "Milo " + (slot + 1),
 });
 export function resumePlan(game) {
   const current = levels[game.at];
@@ -125,7 +125,7 @@ function recertify(record, l) {
 function clean(source, slot) {
   check(object(source) && object(source.programs) && object(source.solved));
   check(integer(source.at) && source.at < levels.length);
-  check([undefined,2,3,4].includes(source.revision));
+  check([undefined,2,3,4,5].includes(source.revision));
   const old = source.revision === undefined;
   const game = fresh(slot);
   game.at = source.at;
@@ -159,7 +159,7 @@ function clean(source, slot) {
       game.archive[k] = archive;
     }
   }
-  if ([3,4].includes(source.revision) && source.solutions !== undefined) {
+  if ([3,4,5].includes(source.revision) && source.solutions !== undefined) {
     check(object(source.solutions));
     for (const [k,book] of Object.entries(source.solutions)) {
       check(integer(+k) && String(+k) === k && levels[k] && Object.hasOwn(game.programs,k));
@@ -186,6 +186,14 @@ function clean(source, slot) {
             cleanEntry.result[field]=result[field];
           }
         }
+        // Revision 4's signature did not distinguish IF EQ operands.
+        // Old cached certifications may therefore describe another draft.
+        // Records themselves came from execution and remain intact.
+        const rows=entry.id===book.active?game.programs[k]:cleanEntry.rows;
+        if(source.revision<5 && result && rows.some(r=>r.op==="IF"&&r.cond==="EQ")){
+          const verified=bestResult(rows,l,game.solved[k]);
+          if(verified)cleanEntry.result=verified;else delete cleanEntry.result;
+        }
         return cleanEntry;
       });
       check(ids.has(book.active));
@@ -209,7 +217,7 @@ export const exported = game => JSON.stringify({format:"loopshift-1", game});
 
 // A broken record must not prevent the remaining campaigns from loading.
 export function recoverDamaged(raw, slot) {
-  if (!object(raw) || ![undefined,2,3,4].includes(raw.revision)) return null;
+  if (!object(raw) || ![undefined,2,3,4,5].includes(raw.revision)) return null;
   const base = {...raw, at:integer(raw.at) && raw.at < levels.length ? raw.at : 0,
     programs:{}, solved:{}, archive:{}, solutions:{}, afterWin:false};
   const game = clean(base,slot);
@@ -227,7 +235,7 @@ export function recoverDamaged(raw, slot) {
       } catch { lost++; }
     }
   }
-  if([3,4].includes(raw.revision) && raw.solutions!==undefined) {
+  if([3,4,5].includes(raw.revision) && raw.solutions!==undefined) {
     if(!object(raw.solutions)) lost++;
     else for(const [k,value] of Object.entries(raw.solutions)) {
       try {

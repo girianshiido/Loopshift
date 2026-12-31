@@ -1,6 +1,6 @@
 # Loopshift
 
-[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v1.6.0
+[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v1.7.0
 
 A programming puzzle game starring Milo, the last scientist on shift. Build a program by dragging blocks into the editor. Tap a table or line to bind a reference. Run the program, step through it in either direction or use the lightning bolt to check all batches instantly.
 
@@ -19,6 +19,39 @@ Complete all six missions of each prerequisite wing. One star per mission is eno
 | Array sorting + Search | Permutations, Linked structures |
 | Logic + Indexed memory | Strings |
 | Strings | Finite automata |
+
+## Version 1.7.0 — Performance comparison
+
+Open **Solutions → Compare** (or Optimization → Compare) after saving at
+least two solution slots. Choose any two, including unfinished drafts. Both
+programs are profiled afresh on the identical mission cases; switching
+selections reuses complete profiles only in the open comparison dialog.
+
+- Paired bars show blocks, total charged VM steps, rack reads and writes,
+  and peak stack/call depth where available. Costs are calculated on the
+  intersection of successful cases. Invalid or failing programs are not
+  ranked as faster merely because they stopped early.
+- The interactive curve groups results by IN length, rack length, or test
+  order. Select mean or worst observed cost, the metric, and any plotted
+  group; inspect exact underlying test data and both execution costs below.
+  A table exposes the exact plotted data. These are measured results for
+  the test corpus, not complexity proofs or device timing benchmarks.
+- In the **free lab**, open Experiment report → **Pin baseline** to snapshot
+  the current program. Edit the working program and open Compare. Both
+  versions run on the current experiment settings, including any revised
+  inputs, rack or goals. When OUT is being observed rather than checked,
+  differing observable outputs (and in fully exploratory runs, racks and
+  input consumption) are excluded. Replace the baseline explicitly from the
+  comparison. It is included in local saves and JSON backups.
+- Comparing does not switch the active solution, reset the execution trace,
+  award stars or replace records. It can be cancelled at any time.
+
+The title infinity mark uses an explicit bounded vector shadow, not a
+composited drop-shadow filter. The surrounding letters have separate layout
+boxes, preventing the zoom-dependent overlap with the p. The solution
+signature now accounts for IF EQ's direct/indirect comparison operand;
+revision-4 cached EQ results are trusted only if they match a certified
+record. All original campaign progress and programs are retained.
 
 ## Version 1.6.0 — Strings and finite automata
 
