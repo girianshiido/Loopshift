@@ -1,4 +1,4 @@
-import { rackGeometry } from "./rack.js?v=1.4.0";
+import { rackGeometry } from "./rack.js?v=1.5.0";
 const el = (id) => document.getElementById(id);
 const labels = { in: "IN", out: "OUT" };
 const positions = { home: [721, 655], in: [350, 625], out: [1098, 625] };
@@ -51,7 +51,7 @@ function bench(x, key, v) {
  <rect x="-89" y="-58" width="178" height="98" rx="24" fill="#365450" stroke="#253837" stroke-width="6"/>
  <rect x="-99" y="-95" width="198" height="74" rx="32" fill="#e1a15b" stroke="#624633" stroke-width="6"/>
  <rect class="surface" x="-99" y="-105" width="198" height="67" rx="30" fill="#ffe5ab" stroke="#705038" stroke-width="5"/>
- <text y="29" text-anchor="middle" fill="#fff4cc" font-size="58">${key}</text><g class="sample">${chip(v, 0, -118)}</g></g>`;
+ <text class="benchAddress" y="-8" text-anchor="middle" fill="#b9e6d9" font-size="24"></text><text class="benchName" y="29" text-anchor="middle" fill="#fff4cc" font-size="58">${key}</text><g class="sample">${chip(v, 0, -118)}</g></g>`;
 }
 // A contiguous bank of numbered cells. Keep the transfer point 100 units
 // below Milo so the same physical gesture works on either kind of storage.

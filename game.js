@@ -1,12 +1,13 @@
-import { MAX_SOLUTIONS, MAX_NAME, ensureSolutions, activeSolution, solutionGrid, solutionSize, saveDraft, recordResult, selectSolution, createSolution, duplicateSolution, renameSolution, deleteSolution, restoreBest } from "./solutions.js?v=1.4.0";
-import { labLevel, labStorage } from "./sandbox.js?v=1.4.0";
-import { setupLab } from "./lab-ui.js?v=1.4.0";
-import { inspectSuite, reviewOrder, reviewCase, starCount, campaignOverview, matchesMission } from "./review.js?v=1.4.0";
-import { Trace, memoryView, watchHit, BreakpointGate } from "./trace.js?v=1.4.0";
-import { cycleDiagram, routeDiagram } from "./cycles.js?v=1.4.0";
-import { targets } from "./targets.js?v=1.4.0";
-import { grid, erase, put, size, gaps, closeGaps, remapBreakpoints } from "./slots.js?v=1.4.0";
-import { levels, wings, readTree, available, missingWings, wingLevels, missionOrder, nextMission } from "./levels.js?v=1.4.0";
+import { ALIAS_LIMIT, COMMENT_LIMIT, cleanAliases, withComment, namedOperand, hasRow, sameExecution } from "./annotations.js?v=1.5.0";
+import { MAX_SOLUTIONS, MAX_NAME, ensureSolutions, activeSolution, solutionGrid, solutionSize, saveDraft, recordResult, selectSolution, createSolution, duplicateSolution, renameSolution, deleteSolution, restoreBest } from "./solutions.js?v=1.5.0";
+import { labLevel, labStorage } from "./sandbox.js?v=1.5.0";
+import { setupLab } from "./lab-ui.js?v=1.5.0";
+import { inspectSuite, reviewOrder, reviewCase, starCount, campaignOverview, matchesMission } from "./review.js?v=1.5.0";
+import { Trace, memoryView, watchHit, BreakpointGate } from "./trace.js?v=1.5.0";
+import { cycleDiagram, routeDiagram } from "./cycles.js?v=1.5.0";
+import { targets } from "./targets.js?v=1.5.0";
+import { grid, erase, put, size, gaps, closeGaps, remapBreakpoints } from "./slots.js?v=1.5.0";
+import { levels, wings, readTree, available, missingWings, wingLevels, missionOrder, nextMission } from "./levels.js?v=1.5.0";
 import {
   start,
   step,
@@ -14,16 +15,16 @@ import {
   branches,
   memory,
   writable,
-} from "./engine.js?v=1.4.0";
-import { icon, help } from "./icons.js?v=1.4.0";
-import { display, travel } from "./scene.js?v=1.4.0";
+} from "./engine.js?v=1.5.0";
+import { icon, help } from "./icons.js?v=1.5.0";
+import { display, travel } from "./scene.js?v=1.5.0";
 const $ = (id) => document.getElementById(id);
 const dialog = document.querySelector("dialog"),
   article = document.querySelector("article");
 const pad = (n) => String(n).padStart(2, "0");
-import { campaigns, fresh, imported, exported, resume, resumePlan, recoverDamaged } from "./saves.js?v=1.4.0";
-import { themeFor } from "./soundtrack.js?v=1.4.0";
-import { soundButtons, cue, notice, musicScene, updateGuard } from "./app.js?v=1.4.0";
+import { campaigns, fresh, imported, exported, resume, resumePlan, recoverDamaged } from "./saves.js?v=1.5.0";
+import { themeFor } from "./soundtrack.js?v=1.5.0";
+import { soundButtons, cue, notice, musicScene, updateGuard } from "./app.js?v=1.5.0";
 const params = new URLSearchParams(location.search);
 const practice = params.has("practice");
 const guest = practice || params.has("guest");
@@ -54,17 +55,18 @@ let l,
   fault = -1,
   storage = true;
 let report = null, checking = null, heatmap = false;
+let aliases = {};
 const currentReport = () => report?.code === code ? report : null;
 let mapFilter = "all";
 function save() {
   if (freeLab) {
-    labDraft = {...labDraft,program:code,speed:data.speed,selected:Math.max(0,l.tests.indexOf(test))};
+    labDraft = {...labDraft,program:code,aliases,speed:data.speed,selected:Math.max(0,l.tests.indexOf(test))};
     const prior=labSaved;
     labSaved=labStore.persist(labDraft);
     if(prior!==labSaved) update();
     return;
   }
-  saveDraft(data,l,code);
+  saveDraft(data,l,code,aliases);
   if (!guest) {
     const prior = storage;
     storage = book.persist();
@@ -85,7 +87,7 @@ function openLevel(i) {
   musicScene(themeFor(wings[l.wing]));
   data.at = i;
   data.afterWin = false;
-  ensureSolutions(data,l);
+  aliases={...(activeSolution(ensureSolutions(data,l)).aliases??{})};
   code = solutionGrid(data,l);
   history = [];
   future = [];
@@ -137,6 +139,7 @@ function labView({keepEditor=false}={}) {
   if(!keepEditor) {
     data={speed:labDraft.speed,afterWin:false};
     code=grid(labDraft.program,l.limit);
+    aliases={...(labDraft.aliases??{})};
     breaks.clear(); watched.clear(); history=[]; future=[]; hover=-1;
     $("blocks").scrollTop=$("scroll").scrollTop=0;
   }
@@ -168,7 +171,7 @@ function enterLab() {
 function editLab() {
   popup("");
   dialog.classList.add("labSetupDialog");
-  const current={...labDraft,program:code,speed:data.speed,selected:Math.max(0,l.tests.indexOf(test))};
+  const current={...labDraft,program:code,aliases,speed:data.speed,selected:Math.max(0,l.tests.indexOf(test))};
   setupLab(article,current,{
     apply(config,selected) {
       labDraft={...current,config,selected};
@@ -203,12 +206,12 @@ function block(c, palette = false) {
                   ? 4
                   : 3
         ];
-  const arg = (kind, text) =>
-    '<span class="arg" data-arg="' + kind + '">' + text + "</span>";
+  const arg = (kind, text, title="") =>
+    '<span class="arg" data-arg="' + kind + '"' + (title?' title="'+escapeText(title)+'"':"") + '>' + escapeText(text) + "</span>";
   let args = "";
   if (!palette) {
     if (memory.includes(op))
-      args = arg("table", c.indirect ? "[" + c.table + "]" : c.table || "?");
+      args = arg("table", namedOperand(c,aliases), c.table ? (c.indirect?"Cell at ":"Register ")+c.table+(aliases[c.table]?" · "+aliases[c.table]:"") : "Select operand");
     if (op === "IF") args = arg("cond", c.cond);
     if (op === "REPEAT") args = arg("n", c.n + "×");
     if (branches.includes(op)) {
@@ -241,16 +244,16 @@ function render() {
         x.target != null &&
         code.findIndex((t) => t.id === x.target) <= i,
     ).length;
+    const comment=c.comment?'<button class="rowComment'+(!c.op?' commentOnly':'')+'" title="'+escapeText(c.comment)+'" aria-label="Edit comment on line '+(i+1)+'"><span class="commentMark">//</span><span class="commentText">'+escapeText(c.comment)+'</span></button>':"";
     const content = c.op
-      ? `<div style="width:${Math.min(1.3, depth * 0.7)}em"></div>${block(c)}`
-      : `<div class="slot">${!i && !l.i ? "Drag a block here" : ""}</div>`;
+      ? `<div class="indent" style="width:${Math.min(1.3, depth * 0.7)}em"></div>${block(c)}`
+      : c.comment?comment:`<div class="slot">${!i && !l.i ? "Drag a block here" : ""}</div>`;
     const gap = !pending && blanks.has(i);
-    const action = gap ? "Remove blank line" : "Remove line";
-    const cross =
-      c.op || gap
-        ? `<button class="del${gap ? " gap" : ""}" aria-label="${action} ${i + 1}" title="${action} ${i + 1}">×</button>`
-        : "";
-    return `<div class="row${marked ? " marked" : ""}${cursor === i ? " selected" : ""}${target ? " target" : ""}" data-i="${i}"><span class="num${breaks.has(c.id) ? " stopHere" : ""}" title="${c.op ? "Toggle breakpoint" : "Select line"}">${pad(i + 1)}</span>${content}${cross}</div>`;
+    const action = gap ? "Remove blank line" : c.op?"Remove line":"Remove comment on line";
+    const cross = hasRow(c) || gap
+        ? `<button class="del${gap ? " gap" : ""}" aria-label="${action} ${i + 1}" title="${action} ${i + 1}">×</button>` : "";
+    const note=!c.comment && !pending?'<button class="noteAdd" aria-label="Add comment to line '+(i+1)+'" title="Add comment to line '+(i+1)+'">'+icon("annotate")+'</button>':"";
+    return `<div class="row${marked ? " marked" : ""}${cursor === i ? " selected" : ""}${target ? " target" : ""}${c.comment?" annotated":""}${c.comment&&!c.op?" noteOnly":""}" data-i="${i}"><span class="num${breaks.has(c.id) ? " stopHere" : ""}" title="${c.op ? "Toggle breakpoint" : "Select line"}">${pad(i + 1)}</span><div class="rowContent"><div class="rowInstruction">${content}${note}${cross}</div>${c.op?comment:""}</div></div>`;
   }).join("");
   $("world").classList.toggle(
     "choosing",
@@ -282,6 +285,7 @@ function registers(active) {
   }
   box.classList.toggle("wide", "D" in l.ram);
   if (!l.indexed) {
+    renderBenchAliases();
     box.classList.remove("selecting");
     if (box.hidden) return;
     const strip = (label, values, desc) => {
@@ -351,6 +355,8 @@ function registers(active) {
   } else $("memoryToggle").classList.remove("hasGoal");
   const direct =
     accessing && memory.includes(accessing.op) ? accessing.table : null;
+  const named=Object.keys(aliases).length>0;
+  box.classList.toggle("namedRegisters",named);
   const groups = Object.keys(l.ram)
     .map((k) => {
       const n = k === "N";
@@ -358,8 +364,8 @@ function registers(active) {
       const indirect = s.ram["@" + value];
       const enabled = choosing && !(n && writable(op));
       return `<div class="reg ${direct === k ? "used" : ""}">
-      <button data-reg="${k}" aria-label="Register ${k}" ${enabled ? "" : "disabled"}><b>${k}</b> ${value ?? "–"}</button>
-      ${n ? "" : `<button data-reg="${k}" data-indirect aria-label="Cell at ${k}" ${choosing && !(l.readOnlyRack && writable(op)) ? "" : "disabled"} class="${pointer === k ? "access" : ""}">[${k}] <span>${indirect ?? "·"}</span></button>`}</div>`;
+      <button data-reg="${k}" aria-label="Register ${k}${aliases[k]?" · "+escapeText(aliases[k]):""}" ${enabled ? "" : "disabled"}><b>${k}</b> ${value ?? "–"}</button>
+      ${n ? "" : `<button data-reg="${k}" data-indirect aria-label="Cell at ${k}${aliases[k]?" · "+escapeText(aliases[k]):""}" ${choosing && !(l.readOnlyRack && writable(op)) ? "" : "disabled"} class="${pointer === k ? "access" : ""}">[${k}] <span>${indirect ?? "·"}</span></button>`}${named?'<span class="registerAlias" title="'+k+(aliases[k]?" · "+escapeText(aliases[k]):"")+'">'+escapeText(aliases[k]??"")+'</span>':""}</div>`;
     })
     .join("");
   const writes =
@@ -614,16 +620,33 @@ function replaceBreakpoints(marks) {
   breaks.clear();
   for (const id of marks) breaks.add(id);
 }
-const snapshot = () => ({code,breaks:[...breaks]});
+const snapshot = () => ({code,breaks:[...breaks],aliases});
+function rememberEdit() {
+  history.push(snapshot());
+  if(history.length>150)history.shift();
+  future=[];
+}
+function annotationEdit(next,nextAliases=aliases) {
+  if(code.every((r,i)=>r.comment===next[i].comment) &&
+    JSON.stringify(aliases)===JSON.stringify(nextAliases))return;
+  cancelCheck();
+  pause();
+  rememberEdit();
+  const verified=currentReport();
+  code=next;
+  aliases=nextAliases;
+  if(verified)report={...verified,code};
+  render();
+  save();
+}
+
 function edit(next, select = null, moved = undefined) {
   if (!next || next.length > l.limit) {
     msg = '<span class="warn">Line limit reached.</span>';
     update();
     return;
   }
-  history.push(snapshot());
-  if (history.length > 150) history.shift();
-  future = [];
+  rememberEdit();
   code = next;
   report = null;
   heatmap = false;
@@ -642,6 +665,7 @@ function change(i, fields) {
 function remove(i) {
   if (!code[i]) return;
   if (code[i].op) edit(erase(code, i));
+  else if(code[i].comment) annotationEdit(code.map((r,j)=>i===j?withComment(r,""):r));
   else {
     if (pending) return;
     const next = closeGaps(code, i);
@@ -651,7 +675,8 @@ function remove(i) {
   if (code[i].op) hover = -1;
 }
 function add(op, i = cursor, copy, insert = false) {
-  if (i < 0) i = code.findIndex((c) => !c.op);
+  if (i < 0) i = code.findIndex((c) => !hasRow(c));
+  if(code[i]?.comment && !code[i].op)insert=true;
   const c = { op, cond: l.conditions[0], n: 2, ...copy };
   const placed = put(code, c, i, -1, insert);
   if (!placed) {
@@ -674,12 +699,22 @@ function undo(redo = false) {
   if (!src.length) return;
   dst.push(snapshot());
   const previous = src.pop();
+  const unchanged=sameExecution(code,previous.code);
+  const verified=currentReport();
   code = previous.code;
-  report = null;
-  heatmap = false;
+  aliases=previous.aliases;
   replaceBreakpoints(previous.breaks);
-  data.afterWin = false;
-  reset();
+  if(unchanged) {
+    cancelCheck();pause();
+    if(verified)report={...verified,code};
+    gate.reset();
+    render();
+  } else {
+    report = null;
+    heatmap = false;
+    data.afterWin = false;
+    reset();
+  }
   save();
 }
 function choose(i, kind) {
@@ -833,6 +868,8 @@ async function conclude() {
     data.solved[l.i] = {
       shortest: size(code) <= (old?.size ?? Infinity) ? code : old.shortest,
       fastest: cost <= (old?.steps ?? Infinity) ? code : old.fastest,
+      shortestAliases: size(code) <= (old?.size ?? Infinity) ? (Object.keys(aliases).length?{...aliases}:undefined) : old.shortestAliases,
+      fastestAliases: cost <= (old?.steps ?? Infinity) ? (Object.keys(aliases).length?{...aliases}:undefined) : old.fastestAliases,
       size: Math.min(old?.size ?? Infinity, size(code)),
       steps: Math.min(old?.steps ?? Infinity, cost),
     };
@@ -949,7 +986,7 @@ function instant() {
 function popup(html, atlas = false) {
   cancelCheck();
   pause();
-  dialog.classList.remove("reviewDialog","labSetupDialog","solutionsDialog");
+  dialog.classList.remove("reviewDialog","labSetupDialog","solutionsDialog","annotationsDialog");
   if (!onTitle) update();
   dialog.classList.toggle("atlas", atlas);
   article.innerHTML = html;
@@ -958,6 +995,66 @@ function popup(html, atlas = false) {
 }
 const fmt = n => Number(n).toLocaleString("en");
 const escapeText = value => String(value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+function renderBenchAliases() {
+  for(const g of $("benches").querySelectorAll("[data-table]")) {
+    const key=g.dataset.table, name=g.querySelector(".benchName"), address=g.querySelector(".benchAddress");
+    if(!name||!address)continue;
+    const alias=aliases[key];
+    name.textContent=alias??key;
+    name.setAttribute("font-size",alias?Math.min(42,Math.floor(248/alias.length)):58);
+    name.setAttribute("y",29);
+    address.textContent=alias?key:"";
+    g.setAttribute("aria-label","Table "+key+(alias?" · "+alias:""));
+  }
+}
+function noteDialog(i) {
+  if(onTitle||!code[i]||pending)return;
+  popup('<small>Line '+pad(i+1)+(code[i].op?' · '+code[i].op:'')+'</small><h2>Comment</h2><form id="lineNoteForm" class="annotationForm"><textarea aria-label="Line comment" maxlength="'+COMMENT_LIMIT+'" rows="3" placeholder="Explain this step…"></textarea><div class="annotationActions"><button type="button" id="clearNote">Clear</button><button type="submit" class="primary">Save</button></div><p class="annotationError" role="status"></p></form>');
+  dialog.classList.add("annotationsDialog");
+  const input=article.querySelector("textarea");
+  input.value=code[i].comment??"";
+  input.focus();
+  $("clearNote").onclick=()=>{input.value="";input.focus();};
+  $("lineNoteForm").onsubmit=e=>{
+    e.preventDefault();
+    try {
+      const next=code.map((r,j)=>i===j?withComment(r,input.value):r);
+      dialog.close();annotationEdit(next);visible(i);
+    } catch(error){article.querySelector(".annotationError").textContent=error.message;}
+  };
+}
+function annotationSettings() {
+  if(onTitle)return;
+  const keys=Object.keys(l.ram).filter(k=>/^[A-Z]$/.test(k));
+  const names=keys.map(k=>'<label class="aliasField"><b>'+k+'</b><input type="text" data-name="'+k+'" aria-label="Name for '+k+'" maxlength="'+ALIAS_LIMIT+'" placeholder="'+k+'" value="'+escapeText(aliases[k]??"")+'" autocomplete="off" autocapitalize="off" spellcheck="false"></label>').join("");
+  const draft=code.map(r=>r.comment??"");
+  let selected=hover>=0?hover:cursor>=0?cursor:Math.max(0,code.findIndex(r=>r.op));
+  const options=code.map((r,i)=>'<option value="'+i+'">'+pad(i+1)+(r.op?' · '+r.op:' · Empty')+(r.comment?' //':'')+'</option>').join("");
+  popup('<h2>Annotations</h2><form id="annotationsForm" class="annotationForm">'+
+    (keys.length?'<section><h3>'+ (l.indexed?"Register names":"Table names")+'</h3><div class="aliasFields">'+names+'</div><p class="annotationHelp">Names are visual aliases. Original addresses remain unchanged. Leave blank to use the letter.</p></section>':"")+
+    '<section><h3>Line comments</h3><div class="annotationLine"><label for="commentLine">Line</label><select id="commentLine">'+options+'</select><button type="button" id="clearAnnotation">Clear</button></div>'+
+    '<textarea id="annotationText" aria-label="Line comment" maxlength="'+COMMENT_LIMIT+'" rows="3" placeholder="Explain this step…"></textarea><p class="annotationHelp">Comments are skipped during execution, including comments on empty lines.</p></section>'+
+    '<p class="annotationError" role="status"></p><button class="primary" type="submit">Save</button></form>');
+  dialog.classList.add("annotationsDialog");
+  const form=$("annotationsForm"), select=$("commentLine"), input=$("annotationText");
+  select.value=String(selected);input.value=draft[selected];
+  select.onchange=()=>{
+    draft[selected]=input.value;
+    selected=+select.value;input.value=draft[selected];
+  };
+  $("clearAnnotation").onclick=()=>{input.value="";input.focus();};
+  form.onsubmit=e=>{
+    e.preventDefault();
+    try {
+      draft[selected]=input.value;
+      const nextAliases=cleanAliases(Object.fromEntries([...form.querySelectorAll("[data-name]")].map(b=>[b.dataset.name,b.value])),l.ram);
+      const next=code.map((r,i)=>withComment(r,draft[i]));
+      dialog.close();annotationEdit(next,nextAliases);visible(selected);
+    } catch(error){form.querySelector(".annotationError").textContent=error.message;}
+  };
+}
+$("annotate").innerHTML=icon("annotate");
+$("annotate").onclick=annotationSettings;
 function renderSolutionLabel() {
   if(freeLab || !l) return;
   const book=ensureSolutions(data,l), entry=activeSolution(book);
@@ -972,6 +1069,7 @@ function switchEditor() {
   cancelCheck();
   pause();
   code=solutionGrid(data,l);
+  aliases={...(activeSolution(ensureSolutions(data,l)).aliases??{})};
   data.afterWin=false;
   history=[];future=[];hover=-1;
   report=null;heatmap=false;
@@ -990,8 +1088,8 @@ function solutions(message="") {
     const blocks=solutionSize(data,l,entry);
     return '<div class="solutionRow '+(active?"chosen":"")+'">'+
       '<button class="solutionOpen" data-open="'+entry.id+'" aria-pressed="'+active+'"><span class="solutionTitle">'+escapeText(entry.name)+'</span>'+
-      '<span class="solutionDetail"><span class="'+(passed?"success":r?"warn":"")+'">'+status+'</span><span>'+blocks+' blocks</span>'+
-      (r?.steps===undefined?"":"<span>"+fmt(r.steps)+" steps</span>")+'</span></button>'+
+      '<span class="solutionDetail"><span class="'+(passed?"success":r?"warn":"")+'">'+status+'</span><span>'+blocks+' block'+(blocks===1?'':'s')+'</span>'+
+      (r?.steps===undefined?"":"<span>"+fmt(r.steps)+" step"+(r.steps===1?"":"s")+"</span>")+'</span></button>'+
       '<button data-rename="'+entry.id+'" aria-label="Rename '+escapeText(entry.name)+'" title="Rename">'+icon("edit")+'</button>'+
       '<button data-delete="'+entry.id+'" aria-label="Delete '+escapeText(entry.name)+'" title="Delete" '+(book.entries.length===1?"disabled":"")+'>'+icon("trash")+'</button></div>';
   }).join("");
@@ -1502,6 +1600,7 @@ $("lines").onpointerleave = () => (hover = -1);
 function lineClick(e) {
   const i = rowAt(e);
   if (i < 0 || !code[i]) return;
+  if (!pending && e.target.closest(".noteAdd,.rowComment")) { noteDialog(i);return; }
   if (e.target.closest(".del")) {
     remove(i);
     return;
@@ -1561,13 +1660,16 @@ function destination(x, y) {
   if (x < box.left || x > box.right || y < box.top || y > box.bottom)
     return null;
   const rows = $("lines").children;
-  const first = rows[0].getBoundingClientRect();
-  const i = Math.max(
-    0,
-    Math.min(rows.length - 1, Math.floor((y - first.top) / first.height)),
-  );
-  if (!code[i].op) return { row: rows[i], mark: "drop", at: i, insert: false };
-  const after = y >= rows[i].getBoundingClientRect().top + first.height / 2;
+  // Annotated rows can be taller than instructions. Resolve the real row,
+  // rather than dividing by a fixed line height.
+  let lo=0,hi=rows.length-1;
+  while(lo<hi) {
+    const mid=(lo+hi)>>1;
+    if(y>=rows[mid].getBoundingClientRect().bottom)lo=mid+1;else hi=mid;
+  }
+  const i=lo,rect=rows[i].getBoundingClientRect();
+  if (!hasRow(code[i])) return { row: rows[i], mark: "drop", at: i, insert: false };
+  const after = y >= rect.top + rect.height / 2;
   return {
     row: rows[i],
     mark: after ? "below" : "above",
@@ -1601,7 +1703,7 @@ function endDrag() {
 let suppress = false;
 document.addEventListener("pointerdown", (e) => {
   suppress = false;
-  const source = e.target.closest(".block");
+  const source = e.target.closest(".block,.commentOnly");
   if (
     !source ||
     e.button !== 0 ||
@@ -1671,7 +1773,8 @@ document.addEventListener("pointerup", (e) => {
   if (to.row === $("lines").children[i]) return;
   const placed = put(code, code[i], to.at, i, to.insert);
   if (placed && placed.at !== i) {
-    edit(placed.next, null, placed.moved);
+    if(sameExecution(code,placed.next))annotationEdit(placed.next);
+    else edit(placed.next, null, placed.moved);
     visible(placed.at);
   }
 });
@@ -1699,7 +1802,7 @@ document.addEventListener("keydown", (e) => {
     render();
   } else if (drag) return;
   else if (k === " ") {
-    if (e.target.closest("#memoryView button, #seek")) return;
+    if (e.target.closest("#memoryView button, #seek, #annotate, .noteAdd, .rowComment, #solutions")) return;
     e.preventDefault();
     if (!e.repeat) play();
   } else if (k === "f10") {
@@ -1709,6 +1812,8 @@ document.addEventListener("keydown", (e) => {
   } else if (ctrl && k === "z") {
     e.preventDefault();
     undo(e.shiftKey);
+  } else if (e.altKey && k === "n" && code[hover>=0?hover:cursor]) {
+    e.preventDefault();noteDialog(hover>=0?hover:cursor);
   } else if (ctrl && k === "d" && code[hover]?.op) {
     e.preventDefault();
     add(code[hover].op, hover + 1, code[hover], true);

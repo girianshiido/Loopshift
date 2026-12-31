@@ -1,3 +1,4 @@
+import { hasRow } from "./annotations.js?v=1.5.0";
 // A row has an identity before it has an instruction. Extend old compact saves
 // without changing any existing IDs or references.
 export function grid(saved, limit) {
@@ -15,9 +16,9 @@ export function erase(code, i) {
 // something would move. Keep a legal start address for an empty REPEAT.
 export function gaps(code) {
   const result = new Set();
-  const last = code.findLastIndex((row) => row.op);
+  const last = code.findLastIndex(hasRow);
   for (let i = 0; i < last; i++) {
-    if (code[i].op) continue;
+    if (hasRow(code[i])) continue;
     const next = code[i + 1];
     if (next.op !== "REPEAT" || next.target !== code[i].id) result.add(i);
   }
@@ -60,7 +61,7 @@ export function closeGaps(code, at = null) {
 // while references to a blank continue to address the same numbered slot.
 export function put(code, instruction, at, from = -1, insert = false) {
   if (at < 0 || at > code.length) return;
-  const plan = code.map((c, i) => (!c.op || i === from ? null : i));
+  const plan = code.map((c, i) => (!hasRow(c) || i === from ? null : i));
   if (!insert && plan[at] != null) return;
   if (at === plan.length || plan[at] != null) {
     const hole = plan.indexOf(null, at);

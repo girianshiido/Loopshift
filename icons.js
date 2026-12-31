@@ -1,4 +1,5 @@
 const icons = {
+  annotate: "M4 4h16v13H9l-5 4z M8 8h8 M8 12h5",
   solutions: "M5 6h12v13H5z M8 3h12v13 M8 10h6 M8 14h6",
   duplicate: "M8 8h13v13H8z M16 8V3H3v13h5",
   volume: "M3 9h4l5-5v16l-5-5H3z M16 8q4 4 0 8 M19 5q6 7 0 14",

@@ -2270,3 +2270,79 @@ dialog.solutionsDialog { width:min(94vw,610px); overflow:auto; }
 #solutionRename .primary { width:auto; }
 @media(max-width:1050px) { #solutions .solutionName { display:none; } #solutions .solutionNumber { display:inline; } #solutions { flex:none; } }
 @media(max-width:540px) { dialog.solutionsDialog { padding:.9rem; } .solutionDetail { gap:.3em .6em; } #solutions { padding:.22em .35em; gap:.12em; } #solutions svg { width:1em;height:1em; } }
+
+/* Named operands and comments. Only annotated rows expand; numbered code and
+   drag targets remain in the same editor, with no second scrolling pane. */
+#annotate { color:#bcd8e7; background:#1b3b4e; flex:none; }
+#annotate:hover { background:#29576c; color:var(--mint); }
+.row { align-items:flex-start; }
+.rowContent { display:flex; flex-direction:column; flex:1; min-width:0; }
+.rowInstruction { display:flex; align-items:center; gap:0; height:var(--row); min-width:0; }
+.row .num { display:flex; align-items:center; justify-content:center; height:var(--row); }
+.row .indent { flex:none; }
+.rowInstruction .block { flex:0 1 auto; min-width:0; max-width:100%; overflow:hidden; }
+.rowInstruction .block .arg[data-arg=table] { min-width:0; max-width:14ch; overflow:hidden; text-overflow:ellipsis; }
+.rowInstruction .slot { margin-right:.2em; min-width:0; }
+.rowInstruction .del { margin-left:auto; flex:none; }
+.rowInstruction:has(.noteAdd) .del { margin-left:0; }
+.noteAdd { margin-left:auto; flex:none; min-width:1.55em; height:calc(var(--row) - 5px); padding:.18em; background:transparent; color:#809fb2; opacity:0; }
+.noteAdd svg { width:1em; height:1em; }
+.row:hover .noteAdd,.row.selected .noteAdd,.noteAdd:focus-visible { opacity:1; }
+.noteAdd:hover { color:var(--mint); background:#244c5d; }
+@media(hover:none) { .noteAdd { opacity:.62; } }
+.row.annotated:not(.noteOnly) { height:auto; min-height:var(--row); }
+.rowComment { display:flex; justify-content:flex-start; align-items:flex-start; gap:.45em; height:auto; min-height:0; width:100%; min-width:0; padding:.15em .38em .42em; background:none; color:#a3c4b8; font:500 .78rem/1.26 ui-monospace,Menlo,monospace; text-align:left; }
+.rowComment:hover,.rowComment:focus-visible { color:#a8f4d8; background:#21433f; }
+.rowComment .commentMark { color:#63c8a9; flex:none; }
+.rowComment .commentText { min-width:0; overflow:hidden; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+.rowComment.commentOnly { align-items:center; min-height:calc(var(--row) - 6px); border:1px dashed #396359; border-radius:7px; padding:.33em .45em; margin-right:.2em; background:#142f34; }
+.rowComment.commentOnly:hover { background:#224a45; }
+.row.target .rowComment { cursor:crosshair; }
+.row.heat .num { justify-content:center; }
+@container(max-width:340px) {
+  #solutions .solutionName { display:none; }
+  #solutions .solutionNumber { display:inline; }
+  #editor header { gap:.25em; padding-inline:.35em; }
+  .rowInstruction .block { gap:.27em; padding-inline:.36em; }
+}
+@container(max-width:255px) {
+  #editor header { gap:0; padding-inline:.18em; }
+  #editor header button { padding-inline:.23em; min-width:0; }
+  #solutions svg { width:1em;height:1em; }
+  .row .num { width:2.1em; }
+  .rowInstruction .block { font-size:.8rem; }
+  .rowInstruction .block svg { display:none; }
+  .noteAdd { min-width:1.25em; }
+}
+#registers.namedRegisters .reg { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto minmax(0,1fr); gap:2px; }
+#registers.namedRegisters .reg button { grid-row:2; }
+#registers.namedRegisters .reg button:only-of-type { grid-column:1/-1; }
+.registerAlias { grid-column:1/-1; grid-row:1; color:#a8e3d3; font:600 .72em/1.15 ui-monospace,Menlo,monospace; min-height:1.15em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:center; }
+.benchName,.benchAddress { pointer-events:none; }
+dialog.annotationsDialog { width:min(94vw,545px); padding:1.1rem; overflow:auto; }
+.annotationsDialog h2 { margin:.12em 1.4em .65em 0; }
+.annotationForm { display:grid; gap:.75rem; }
+.annotationForm section { display:grid; gap:.4rem; }
+.annotationForm h3 { font-size:.95rem; margin:.05em 0 .25em; color:#d5e8ec; }
+.aliasFields { display:grid; grid-template-columns:repeat(auto-fit,minmax(132px,1fr)); gap:.45rem; }
+.aliasField { display:flex; align-items:center; gap:.4em; border:1px solid #3e6172; background:#132c3e; border-radius:8px; padding:.28em .45em; min-width:0; }
+.aliasField b { width:1.3em; flex:none; color:#9bd7fe; font-family:ui-monospace,Menlo,monospace; text-align:center; }
+.annotationForm input,.annotationForm textarea,.annotationForm select { color:#edf7f6; background:#0b2436; border:1px solid #416275; border-radius:7px; padding:.42em .55em; font:500 16px/1.35 ui-monospace,Menlo,monospace; min-width:0; user-select:text; -webkit-user-select:text; }
+.aliasField input { flex:1; width:0; padding:.31em .35em; }
+.annotationForm textarea { width:100%; resize:vertical; min-height:3em; max-height:9em; }
+.annotationForm select { flex:1; }
+.annotationForm :is(input,textarea,select):focus-visible { outline:2px solid var(--mint); outline-offset:1px; }
+.annotationLine,.annotationActions { display:flex; align-items:center; gap:.5em; }
+.annotationLine label { color:#bdd3df; font-size:.85em; }
+.annotationActions .primary { flex:1; width:auto; }
+.annotationActions button:not(.primary),.annotationLine button { background:#25475c; }
+.annotationHelp { font-size:.79em; color:var(--dim); margin:0; }
+.annotationError { color:#ffb1ad; margin:0; font-size:.86em; }
+.annotationError:empty { display:none; }
+@media(max-width:480px) { dialog.annotationsDialog { padding:.85rem; } .aliasFields { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.solutionRow .solutionOpen { justify-content:stretch; justify-items:start; }
+.solutionTitle { max-width:100%; }
+
+.rowComment.commentOnly { touch-action:none; }
+.rowComment.commentOnly.ghost { width:min(250px,70vw); }
+@container(min-width:341px) { .rowInstruction .block { min-width:45%; } }

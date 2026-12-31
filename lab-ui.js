@@ -1,5 +1,5 @@
-import { configFields, configFromFields, CASE_LIMIT, RACK_LIMIT, cleanLab } from "./sandbox.js?v=1.4.0";
-import { icon } from "./icons.js?v=1.4.0";
+import { configFields, configFromFields, CASE_LIMIT, RACK_LIMIT, cleanLab } from "./sandbox.js?v=1.5.0";
+import { icon } from "./icons.js?v=1.5.0";
 
 // All fields are staged locally; cancel, escape and backdrop never mutate the draft.
 export function setupLab(article,draft,{apply,backup,restore,damaged}) {

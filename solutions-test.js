@@ -96,7 +96,7 @@ assert.equal(firstRecord.steps,secondRecord.steps);
 const draft={revision:2,archive:{},at:l2.i,afterWin:false,speed:4,name:"Prior campaign",
   programs:{[l2.i]:oldDraft},solved:{0:{size:2,steps:report.steps},1:{size:3,steps:120},[l2.i]:{size:shortest.length,steps:secondRecord.steps,shortest,fastest}}};
 const migrated=imported(exported(draft),0);
-assert.equal(migrated.revision,3);
+assert.equal(migrated.revision,4);
 assert.equal(resumePlan(migrated).id,l2.i);
 const variants=ensureSolutions(migrated,l2);
 assert.equal(variants.entries.length,3);

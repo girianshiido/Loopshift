@@ -1,6 +1,6 @@
 # Loopshift
 
-[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v1.4.0
+[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v1.5.0
 
 A programming puzzle game starring Milo, the last scientist on shift. Build a program by dragging blocks into the editor. Tap a table or line to bind a reference. Run the program, step through it in either direction or use the lightning bolt to check all batches instantly.
 
@@ -17,6 +17,26 @@ Complete all six missions of each prerequisite wing. One star per mission is eno
 | Sequences + Stacks | Procedures |
 | Sequences + Array sorting | Dynamic programming |
 | Array sorting + Search | Permutations, Linked structures |
+
+## Version 1.5.0 — Register aliases and comments
+
+The speech-bubble button in the editor opens **Annotations**. Give each
+available table/register a unique optional identifier (for example
+`pivot`, `index`, or `sum`; 1–12 characters, letters/digits/underscores,
+starting with a letter). The original address remains visible in the
+laboratory and unchanged inside the VM; indirect operands show `[index]`
+when that register is called index. N stays read-only. Add or edit a comment
+on any line (up to 140 characters), directly from the line's note icon or
+from the annotation panel. Existing notes are clickable. Blank comment
+lines are visual section markers; they are valid jump destinations and
+execute exactly like other blank rows, consuming no blocks or steps. They
+occupy an address, remain during automatic gap removal, and move with the
+annotated instruction/marker rather than being silently overwritten.
+Delete an instruction with its comment, or edit the comment to clear only
+the note. Annotation-only edits and undo/redo keep the current test report,
+trace, stars and certification. Names and notes are stored per solution
+and copied on duplication. The independent free lab supports them too;
+campaign and lab backups migrate automatically.
 
 ## Version 1.4.0 — Multiple solutions
 

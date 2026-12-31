@@ -1,9 +1,11 @@
-import { grid, size } from "./slots.js?v=1.4.0";
-import { branches, memory } from "./engine.js?v=1.4.0";
+import { grid, size } from "./slots.js?v=1.5.0";
+import { branches, memory } from "./engine.js?v=1.5.0";
 
 export const MAX_SOLUTIONS = 6;
 export const MAX_NAME = 24;
 const withResult = result => result ? {result:{...result}} : {};
+const withAliases=aliases=>aliases&&Object.keys(aliases).length?{aliases:{...aliases}}:{};
+const matchingAliases=(rows,score)=>score&&!score.legacy?(sameCode(rows,score.shortest)?score.shortestAliases:sameCode(rows,score.fastest)?score.fastestAliases:undefined):undefined;
 const copy = rows => rows.map(row=>({...row}));
 export const activeSolution = book => book.entries.find(e=>e.id===book.active);
 
@@ -34,14 +36,14 @@ export function ensureSolutions(game,level) {
   const rows=game.programs[i]??[];
   const score=game.solved[i];
   const book={active:1,next:2,entries:[{id:1,name:"Solution 1",
-    ...withResult(bestResult(rows,level,score))}]};
+    ...withResult(bestResult(rows,level,score)),...withAliases(matchingAliases(rows,score))}]};
   game.solutions[i]=book;
   game.programs[i]=rows;
   if (score && !score.legacy) {
     for (const [k,name] of [["shortest","Shortest"],["fastest","Fastest"]]) {
       const prior=score[k];
       if (!prior || book.entries.some(e=>sameCode(prior,e.rows??rows))) continue;
-      book.entries.push({id:book.next++,name,rows:copy(prior),...withResult(bestResult(prior,level,score))});
+      book.entries.push({id:book.next++,name,rows:copy(prior),...withResult(bestResult(prior,level,score)),...withAliases(score[k+"Aliases"])});
     }
   }
   return book;
@@ -49,13 +51,17 @@ export function ensureSolutions(game,level) {
 export function solutionRows(game,level,entry) {
   return entry.rows??game.programs[level.i]??[];
 }
-export function saveDraft(game,level,rows) {
+export function saveDraft(game,level,rows,aliases) {
   const book=ensureSolutions(game,level), entry=activeSolution(book);
   if (!sameCode(game.programs[level.i],rows)) {
     delete entry.result;
     Object.assign(entry,withResult(bestResult(rows,level,game.solved[level.i])));
   }
   game.programs[level.i]=rows;
+  if(aliases!==undefined) {
+    if(Object.keys(aliases).length) entry.aliases={...aliases};
+    else delete entry.aliases;
+  }
   return entry;
 }
 export function recordResult(game,level,rows,report) {
@@ -73,19 +79,19 @@ export function selectSolution(game,level,id) {
   game.afterWin=false;
   return true;
 }
-export function createSolution(game,level,{rows=[],name,result}={}) {
+export function createSolution(game,level,{rows=[],name,result,aliases}={}) {
   const book=ensureSolutions(game,level);
   if (book.entries.length>=MAX_SOLUTIONS) return false;
   const id=book.next++;
   const entry={id,name:name??"Solution "+id,rows:copy(rows),
-    ...withResult(result)};
+    ...withResult(result),...withAliases(aliases)};
   book.entries.push(entry);
   selectSolution(game,level,id);
   return true;
 }
 export function duplicateSolution(game,level) {
   const book=ensureSolutions(game,level), entry=activeSolution(book);
-  return createSolution(game,level,{rows:game.programs[level.i],result:entry.result});
+  return createSolution(game,level,{rows:game.programs[level.i],result:entry.result,aliases:entry.aliases});
 }
 export function renameSolution(game,level,id,name) {
   const entry=ensureSolutions(game,level).entries.find(e=>e.id===id);
@@ -111,7 +117,7 @@ export function restoreBest(game,level,key) {
     return true;
   }
   return createSolution(game,level,{rows,name:key==="shortest"?"Shortest":"Fastest",
-    ...withResult(bestResult(rows,level,score))});
+    ...withResult(bestResult(rows,level,score)),aliases:score[key+"Aliases"]});
 }
 export const solutionSize=(game,level,entry)=>size(solutionRows(game,level,entry));
 export const solutionGrid=(game,level)=>grid(copy(game.programs[level.i]??[]),level.limit);

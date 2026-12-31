@@ -1,3 +1,4 @@
+import { cleanAliases, cleanComment } from "./annotations.js?v=1.5.0";
 // The free laboratory is intentionally separate from the campaign and its stars.
 export const LAB_KEY = "loopshift-free-lab-v1";
 export const LAB_LIMIT = 96, CASE_LIMIT = 8, INPUT_LIMIT = 128, RACK_LIMIT = 16;
@@ -36,7 +37,7 @@ export function parseBudget(text,field) {
   return n;
 }
 export function initialLab() {
-  return {version:1, speed:1, selected:0, program:[], config:{
+  return {version:2, speed:1, selected:0, program:[], aliases:{}, config:{
     ram:{A:0,B:1,C:0,D:0}, readOnly:false, cases:[
       {input:[7,-3,4],cells:[4,1,3,2],expected:null,final:null,maxReads:null,maxWrites:null}
     ]
@@ -76,7 +77,7 @@ export function labLevel(config) {
     }))};
 }
 export function cleanLab(source) {
-  check(object(source) && source.version===1,"Not a Loopshift free lab backup.");
+  check(object(source) && [1,2].includes(source.version),"Not a Loopshift free lab backup.");
   const config=cleanConfig(source.config), rows=source.program;
   check(Array.isArray(rows) && rows.length<=LAB_LIMIT,"Invalid lab program.");
   const ids=new Set();
@@ -91,9 +92,10 @@ export function cleanLab(source) {
     check(n==null||[2,3,4,5].includes(n),"Invalid repeat.");
     check(target==null||integer(target)&&target>=0&&target<1e9,"Invalid jump address.");
     check(indirect==null||typeof indirect==="boolean","Invalid operand.");
-    return {id,op,table,cond,n,target,indirect};
+    const comment=cleanComment(row.comment);
+    return {id,op,table,cond,n,target,indirect,...(comment?{comment}:{})};
   });
-  return {version:1,config,program,speed:[1,2,4,8,32].includes(source.speed)?source.speed:1,
+  return {version:2,config,program,aliases:cleanAliases(source.aliases,{...config.ram,N:null}),speed:[1,2,4,8,32].includes(source.speed)?source.speed:1,
     selected:integer(source.selected)&&source.selected>=0&&source.selected<config.cases.length?source.selected:0};
 }
 
