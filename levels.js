@@ -14,6 +14,8 @@ export const wings = [
   "Permutations",
   "Dynamic programming",
   "Linked structures",
+  "Strings",
+  "Finite automata",
 ];
 export const levels = [];
 const io = "TAKE SEND",
@@ -1821,6 +1823,128 @@ for (const n of [12,16]) {
   }
 }
 
+// Strings are streams of individual symbols, not opaque VM objects.
+// Keep the original 90 save IDs and teaching order unchanged.
+const alphabet = ["A","B","C"];
+function words(pool, max=5, long=24) {
+  const values = [[]];
+  for(let n=1;n<=max;n++) values.push(...tuples(pool,n));
+  let seed=2731;
+  for(let k=0;k<long;k++) {
+    const n=max+1+k%16;
+    values.push(Array.from({length:n},()=>pool[(seed=(seed*16807)%2147483647)%pool.length]));
+  }
+  return values;
+}
+const chars = s=>[...s];
+const asStream = (sample, pool, fn, max=5, extra=[]) => {
+  const inputs=[chars(sample),...words(pool,max),...extra];
+  const seen=new Set();
+  return inputs.filter(input=>{const key=JSON.stringify(input);if(seen.has(key))return false;seen.add(key);return true;})
+    .map(input=>({input,expected:fn(input)}));
+};
+function symbolic(name,goal,limit,ops,ram,conditions,tests,hint,options={}) {
+  const i=levels.length,wing=Math.floor(i/6);
+  const unique=[...new Map(tests.map(t=>[JSON.stringify(t),t])).values()];
+  levels.push({i,wing,name,goal,limit,ops:ops.split(" "),ram,conditions,tests:unique,hint,symbolic:true,...options});
+}
+const symbolOps="TAKE SEND JUMP IF LOAD STORE";
+symbolic("Letter swap","Replace every A with X. Leave other letters unchanged.",8,
+  symbolOps,{A:"A",B:"X"},["EQ"],
+  asStream("BANANA",alphabet,a=>a.map(v=>v==="A"?"X":v),5,[chars("ZAXXMILO"),chars("AAAAAA")]),
+  "IF EQ compares the held letter with a table. A contains the letter to replace; B contains the replacement.");
+symbolic("Letter census","Send the number of As in the word, even if it is empty.",10,
+  symbolOps+" INC",{A:"A",B:0},["EQ","END"],
+  asStream("ABACABA",alphabet,a=>[a.filter(v=>v==="A").length],5,[chars("ZAZZZ"),chars("AAAAAAAAAAAAAA")]),
+  "IF END can detect an empty IN before TAKE stops the program. Count matches in B and send the count when the stream is exhausted.");
+symbolic("Stutter filter","Keep one letter from each run of identical consecutive letters.",9,
+  symbolOps,{A:0},["EQ"],
+  asStream("AAABCCCAABB",alphabet,a=>a.filter((v,i)=>!i||a[i-1]!==v),5,[chars("ZZZZAABZZZ"),chars("AAAAAAAAAAAAAAAA")]),
+  "Keep the last letter you sent. A starts with the number 0, which never equals a letter.");
+const hamming=(input,cells)=>({input,cells,expected:[input.filter((v,i)=>v!==cells[i]).length],maxReads:cells.length});
+const hammingCases=[hamming(chars("MOUSE"),chars("HOUSE"))];
+for(let n=1;n<=4;n++)for(const a of tuples(["A","B"],n))for(const b of tuples(["A","B"],n))hammingCases.push(hamming(a,b));
+for(const a of words(alphabet,3).filter(a=>a.length&&a.length<=16)){
+  hammingCases.push(hamming(a,a.slice().reverse()),hamming(a,a.map(v=>v==="A"?"B":v==="B"?"C":"A")));
+}
+hammingCases.push(hamming(chars("ABCDEFGHIJKLMNOP"),chars("ABXDEFGYIJKLMNOZ")));
+symbolic("Hamming distance","IN and the rack contain words of equal length. Send the number of differing positions.",13,
+  symbolOps+" INC",{A:0,B:0,N:null},["EQ","END"],hammingCases,
+  "A is the current rack index. IF EQ [A] compares the next input with the corresponding cell in one read. Count mismatches in B.",
+  {indexed:true,readOnlyRack:true});
+function encodeRuns(a){
+  const out=[];
+  for(const v of a){
+    if(out.length&&out.at(-2)===v)out[out.length-1]++;
+    else out.push(v,1);
+  }
+  return out;
+}
+symbolic("Run-length code","For each maximal run, send its letter, then its length. Empty IN produces no output.",27,
+  symbolOps+" INC",{A:null,B:0,C:0,D:null},["EQ","END"],
+  asStream("AAAABCCAAA",alphabet,encodeRuns,5,[chars("ZZZ"),chars("ABABABABABAB"),chars("AAAAAAAAAAAAAAAAAAAA")]),
+  "Remember a run’s letter and count. When the letter changes, save the new one before sending the old pair. Flush the last run at END; an empty word has no runs.");
+const palindrome=a=>({input:[],cells:a,expected:[Number(a.join("")===a.slice().reverse().join(""))],maxReads:2*Math.floor(a.length/2)});
+const palindromes=[palindrome(chars("LEVEL")),palindrome(chars("MILO"))];
+for(const a of words(alphabet,6,36).filter(a=>a.length&&a.length<=16)){
+  palindromes.push(palindrome(a));
+  if(a.length<=8)palindromes.push(palindrome([...a,...a.slice().reverse()]));
+}
+palindromes.push(palindrome(chars("ABCDEFGHIJKLMNOP")),palindrome(chars("ABCCBAABBAABCCBA")));
+symbolic("Looking glass","Send 1 if the rack word is a palindrome, otherwise 0. Inspect each pair only once.",23,
+  "LOAD STORE SUB INC DEC IF JUMP SEND",{A:0,B:0,C:null,D:1,N:null},["EQ","NEG","ZERO","POS"],
+  palindromes,"Set B to N − 1. Compare the letters at A and B; move inward until the indices meet or cross. EQ [B] avoids storing a second letter.",
+  {indexed:true,readOnlyRack:true});
+
+const machine={automaton:true};
+symbolic("Even signal","Send 1 if the word contains an even number of As, otherwise 0. The empty word is accepted.",17,
+  "TAKE SEND JUMP IF LOAD",{A:"A",B:0,C:1},["EQ","END"],
+  asStream("ABAAB",alphabet,a=>[Number(a.filter(v=>v==="A").length%2===0)]),
+  "Two states suffice: even and odd. Use separate loops in the program, switching state whenever A arrives. Decide only at END.",
+  machine);
+symbolic("Tail code","Send 1 if the word ends in AB, otherwise 0.",23,
+  "TAKE SEND JUMP IF LOAD",{A:"A",B:"B",C:0,D:1},["EQ","END"],
+  asStream("CABAB",alphabet,a=>[Number(a.join("").endsWith("AB"))],5,[chars("AB"),chars("ABA"),chars("ABAB"),chars("AAAAAB"),chars("ACB")]),
+  "Use three states: no matching suffix, suffix A, suffix AB. Reading a new A always gives suffix A. Only the AB state accepts at END.",machine);
+symbolic("Overlapping signals","Count all occurrences of ABA, including overlaps. Send the count.",24,
+  "TAKE SEND JUMP IF LOAD INC",{A:"A",B:"B",C:0},["EQ","END"],
+  asStream("ABABABA",alphabet,a=>[a.slice(0,-2).filter((v,i)=>v==="A"&&a[i+1]==="B"&&a[i+2]==="A").length],6,[chars("ABABABABABABABA"),chars("AABAABA")]),
+  "Remember a matching suffix A or AB. On completing ABA, increment C and keep suffix A, not the empty state: ABABA contains two matches.",machine);
+symbolic("Three phases","Send 1 exactly for words of the form A* B* C*: any number of As, then Bs, then Cs. Empty is valid.",28,
+  "TAKE SEND JUMP IF LOAD SUB",{A:"A",B:"B",C:"C",D:1},["EQ","END"],
+  asStream("AABBCCC",alphabet,a=>[Number(/^A*B*C*$/.test(a.join("")))],6,[chars("AAACCC"),chars("BBB"),chars("CA"),chars("ABBCB")]),
+  "Use one phase per letter and a rejecting phase. Once a later phase begins, earlier letters are forbidden. Consume the entire word even after a violation.",machine);
+const binaryWords=words([0,1],8,36).map(input=>({input,expected:[Number(input.reduce((v,b)=>2*v+b,0)%3===0)]}));
+symbolic("Divisible by three","Read a binary word (most significant bit first). Send 1 if its value is divisible by 3, otherwise 0. Empty means zero.",20,
+  "TAKE SEND JUMP IF LOAD",{A:0,B:1},["ZERO","END"],
+  [{input:[1,0,0,1],expected:[1]},...binaryWords],
+  "Three states hold the remainder r modulo 3. Reading bit b changes the remainder to (2r + b) mod 3. Remainder 0 is accepting. Build three loops; no arithmetic is needed.",machine);
+function dfaCase(cells,input){
+  let q=0;
+  for(const b of input)q=cells[2*q+b];
+  return {input,cells,expected:[cells[6+q]],maxReads:input.length+1};
+}
+const dfaCases=[dfaCase([0,1,2,0,1,2,1,0,0],[1,0,0,1])];
+const tables=[
+  [0,1,2,0,1,2,1,0,0],
+  [1,2,2,1,0,0,0,1,0],
+  [0,0,1,1,2,2,0,0,1],
+  [2,1,1,2,0,2,1,1,0],
+  [1,0,2,0,0,1,1,1,1],
+  [2,2,2,2,2,2,0,0,0],
+];
+for(const cells of tables)for(const input of words([0,1],5,12))dfaCases.push(dfaCase(cells,input));
+let dfaSeed=507;
+const pickDfa=n=>(dfaSeed=(dfaSeed*16807)%2147483647)%n;
+for(let k=0;k<120;k++){
+  const cells=[...Array.from({length:6},()=>pickDfa(3)),...Array.from({length:3},()=>pickDfa(2))];
+  dfaCases.push(dfaCase(cells,Array.from({length:k%22},()=>pickDfa(2))));
+}
+symbolic("Universal automaton","Run the 3-state machine in the rack on IN bits. Start at state 0; send its final acceptance flag. One read per bit, plus one final read.",18,
+  symbolOps+" ADD",{A:0,B:0,C:0,D:6,N:null},["END"],dfaCases,
+  "The first six cells are transitions: cell 2q+b gives the next state for bit b at state q. Cells 6, 7, 8 give the accepting flags for states 0, 1, 2. Compute the address, LOAD it, and save the new state. At END read the flag at 6+q.",
+  {indexed:true,readOnlyRack:true,automaton:true,dfaTable:true});
+
 // Stable mission IDs retain save keys; display numbers and navigation use
 // a separate teaching order. The order arrays contain original 1-based IDs.
 const revisedOrders = {
@@ -1851,6 +1975,8 @@ const after = {
   Permutations: [8,11],
   "Dynamic programming": [5,8],
   "Linked structures": [8,11],
+  Strings: [2,7],
+  "Finite automata": [15],
 };
 for (const group of wingLevels) for (const [position,l] of group.entries()) {
   l.position = position;

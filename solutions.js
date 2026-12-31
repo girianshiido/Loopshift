@@ -1,5 +1,5 @@
-import { grid, size } from "./slots.js?v=1.5.0";
-import { branches, memory } from "./engine.js?v=1.5.0";
+import { grid, size } from "./slots.js?v=1.6.0";
+import { branches, memory } from "./engine.js?v=1.6.0";
 
 export const MAX_SOLUTIONS = 6;
 export const MAX_NAME = 24;

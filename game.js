@@ -1,30 +1,30 @@
-import { ALIAS_LIMIT, COMMENT_LIMIT, cleanAliases, withComment, namedOperand, hasRow, sameExecution } from "./annotations.js?v=1.5.0";
-import { MAX_SOLUTIONS, MAX_NAME, ensureSolutions, activeSolution, solutionGrid, solutionSize, saveDraft, recordResult, selectSolution, createSolution, duplicateSolution, renameSolution, deleteSolution, restoreBest } from "./solutions.js?v=1.5.0";
-import { labLevel, labStorage } from "./sandbox.js?v=1.5.0";
-import { setupLab } from "./lab-ui.js?v=1.5.0";
-import { inspectSuite, reviewOrder, reviewCase, starCount, campaignOverview, matchesMission } from "./review.js?v=1.5.0";
-import { Trace, memoryView, watchHit, BreakpointGate } from "./trace.js?v=1.5.0";
-import { cycleDiagram, routeDiagram } from "./cycles.js?v=1.5.0";
-import { targets } from "./targets.js?v=1.5.0";
-import { grid, erase, put, size, gaps, closeGaps, remapBreakpoints } from "./slots.js?v=1.5.0";
-import { levels, wings, readTree, available, missingWings, wingLevels, missionOrder, nextMission } from "./levels.js?v=1.5.0";
+import { ALIAS_LIMIT, COMMENT_LIMIT, cleanAliases, withComment, namedOperand, hasRow, sameExecution } from "./annotations.js?v=1.6.0";
+import { MAX_SOLUTIONS, MAX_NAME, ensureSolutions, activeSolution, solutionGrid, solutionSize, saveDraft, recordResult, selectSolution, createSolution, duplicateSolution, renameSolution, deleteSolution, restoreBest } from "./solutions.js?v=1.6.0";
+import { labLevel, labStorage } from "./sandbox.js?v=1.6.0";
+import { setupLab } from "./lab-ui.js?v=1.6.0";
+import { inspectSuite, reviewOrder, reviewCase, starCount, campaignOverview, matchesMission } from "./review.js?v=1.6.0";
+import { Trace, memoryView, watchHit, BreakpointGate } from "./trace.js?v=1.6.0";
+import { cycleDiagram, routeDiagram } from "./cycles.js?v=1.6.0";
+import { targets } from "./targets.js?v=1.6.0";
+import { grid, erase, put, size, gaps, closeGaps, remapBreakpoints } from "./slots.js?v=1.6.0";
+import { levels, wings, readTree, available, missingWings, wingLevels, missionOrder, nextMission } from "./levels.js?v=1.6.0";
 import {
   start,
   step,
   validate,
   branches,
-  memory,
+  usesOperand,
   writable,
-} from "./engine.js?v=1.5.0";
-import { icon, help } from "./icons.js?v=1.5.0";
-import { display, travel } from "./scene.js?v=1.5.0";
+} from "./engine.js?v=1.6.0";
+import { icon, help } from "./icons.js?v=1.6.0";
+import { display, travel } from "./scene.js?v=1.6.0";
 const $ = (id) => document.getElementById(id);
 const dialog = document.querySelector("dialog"),
   article = document.querySelector("article");
 const pad = (n) => String(n).padStart(2, "0");
-import { campaigns, fresh, imported, exported, resume, resumePlan, recoverDamaged } from "./saves.js?v=1.5.0";
-import { themeFor } from "./soundtrack.js?v=1.5.0";
-import { soundButtons, cue, notice, musicScene, updateGuard } from "./app.js?v=1.5.0";
+import { campaigns, fresh, imported, exported, resume, resumePlan, recoverDamaged } from "./saves.js?v=1.6.0";
+import { themeFor } from "./soundtrack.js?v=1.6.0";
+import { soundButtons, cue, notice, musicScene, updateGuard } from "./app.js?v=1.6.0";
 const params = new URLSearchParams(location.search);
 const practice = params.has("practice");
 const guest = practice || params.has("guest");
@@ -210,9 +210,9 @@ function block(c, palette = false) {
     '<span class="arg" data-arg="' + kind + '"' + (title?' title="'+escapeText(title)+'"':"") + '>' + escapeText(text) + "</span>";
   let args = "";
   if (!palette) {
-    if (memory.includes(op))
-      args = arg("table", namedOperand(c,aliases), c.table ? (c.indirect?"Cell at ":"Register ")+c.table+(aliases[c.table]?" · "+aliases[c.table]:"") : "Select operand");
     if (op === "IF") args = arg("cond", c.cond);
+    if (usesOperand(c))
+      args += arg("table", namedOperand(c,aliases), c.table ? (c.indirect?"Cell at ":"Register ")+c.table+(aliases[c.table]?" · "+aliases[c.table]:"") : "Select operand");
     if (op === "REPEAT") args = arg("n", c.n + "×");
     if (branches.includes(op)) {
       const k = code.findIndex((x) => x.id === target);
@@ -275,7 +275,7 @@ function registers(active) {
   box.hidden = !l.indexed && !s.hasStack && !procedures;
   $("lab").classList.toggle("indexed", !!l.indexed);
   $("lab").classList.toggle("stackLab", s.hasStack || procedures);
-  $("input").parentElement.hidden = !test.input.length && !freeLab;
+  $("input").parentElement.hidden = !test.input.length && !freeLab && !l.symbolic;
   $("outLabel").textContent = test.final && !freeLab ? "GOAL" : "OUT";
   const meter = $("reads");
   meter.hidden = test.maxReads === undefined;
@@ -310,7 +310,7 @@ function registers(active) {
   const choosing = pending?.kind === "table",
     op = code[active]?.op;
   const accessing = motion ? code[s.pc] : code[s.last];
-  const pointer = accessing?.indirect ? accessing.table : null;
+  const pointer = accessing?.indirect && usesOperand(accessing) ? accessing.table : null;
   const live = pointer ? s.ram[pointer] : null;
   const address = live ?? (s.place.startsWith("@") ? Number(s.place.slice(1)) : null);
   if (!$("memoryView").hidden) {
@@ -354,7 +354,7 @@ function registers(active) {
     }
   } else $("memoryToggle").classList.remove("hasGoal");
   const direct =
-    accessing && memory.includes(accessing.op) ? accessing.table : null;
+    accessing && usesOperand(accessing) ? accessing.table : null;
   const named=Object.keys(aliases).length>0;
   box.classList.toggle("namedRegisters",named);
   const groups = Object.keys(l.ram)
@@ -388,7 +388,7 @@ function registers(active) {
 $("registers").onclick = (e) => {
   const b = e.target.closest("[data-reg]");
   if (!b || b.disabled || pending?.kind !== "table") return;
-  change(pending.i, {
+  bind(pending.i, {
     table: b.dataset.reg,
     indirect: b.hasAttribute("data-indirect"),
   });
@@ -521,7 +521,7 @@ function update() {
   const token = (x, cls) => '<span class="token ' + cls + '">' + escapeText(x ?? "·") + "</span>";
   $("input").innerHTML = test.input
     .map((v, i) => token(v, i < s.read ? "used" : ""))
-    .join("") || (freeLab?"∅":"");
+    .join("") || (freeLab||l.symbolic?"∅":"");
   $("output").innerHTML = freeLab && test.observeOut
     ? s.out.map(v=>token(v,"good")).join("") || "∅"
     : test.final && !freeLab
@@ -662,6 +662,18 @@ function edit(next, select = null, moved = undefined) {
 function change(i, fields) {
   edit(code.map((x, j) => (j === i ? { ...x, ...fields } : x)));
 }
+// EQ needs both a comparison operand and a destination. Bind them in
+// sequence without a dialog; existing operands stay bound when edited.
+function missingOperand(c, rows=code) {
+  if (usesOperand(c) && !c.table) return "table";
+  if (branches.includes(c.op) && !rows.some(r=>r.id===c.target)) return "target";
+  return "";
+}
+function bind(i, fields) {
+  const next=code.map((x,j)=>j===i?{...x,...fields}:x);
+  const kind=missingOperand(next[i],next);
+  edit(next,kind?{i,kind}:null);
+}
 function remove(i) {
   if (!code[i]) return;
   if (code[i].op) edit(erase(code, i));
@@ -685,11 +697,7 @@ function add(op, i = cursor, copy, insert = false) {
   }
   cue("edit");
   const { next, at } = placed;
-  const mode = memory.includes(op)
-    ? "table"
-    : branches.includes(op)
-      ? "target"
-      : "";
+  const mode = missingOperand(c, next);
   edit(next, mode && !copy ? { kind: mode, i: at } : null, placed.moved);
   visible(at);
 }
@@ -720,11 +728,9 @@ function undo(redo = false) {
 function choose(i, kind) {
   const c = code[i];
   if (kind === "cond") {
-    change(i, {
-      cond: l.conditions[
-        (l.conditions.indexOf(c.cond) + 1) % l.conditions.length
-      ],
-    });
+    const cond=l.conditions[(l.conditions.indexOf(c.cond)+1)%l.conditions.length];
+    // Carry a comparison operand only while the equality condition is active.
+    bind(i,{cond,...(cond==="EQ"?{}:{table:undefined,indirect:undefined})});
     return;
   }
   if (kind === "n") {
@@ -744,7 +750,7 @@ $("world").onclick = (e) => {
     Object.hasOwn(l.ram, table) &&
     pending?.kind === "table"
   )
-    change(pending.i, { table });
+    bind(pending.i, { table });
 };
 function check() {
   pending = null;
@@ -1276,6 +1282,12 @@ for (const id of [
 ])
   $(id).innerHTML = icon(id);
 $("map").onclick = map;
+// Inspect the machine specification for the *current* case. This is a
+// reference table, not a prediction of the user's program's live state.
+function automatonHint() {
+  const cells=test.cells;
+  return `<table class="dfaHint" aria-label="Current automaton transition table"><caption>Current machine · start at 0</caption><thead><tr><th>State q</th><th>Bit 0</th><th>Bit 1</th><th>Accept</th></tr></thead><tbody>${[0,1,2].map(q=>`<tr><th>${q}</th><td>${cells[2*q]}</td><td>${cells[2*q+1]}</td><td class="${cells[6+q]?"accept":""}">${cells[6+q]}</td></tr>`).join("")}</tbody></table>`;
+}
 function treeHint() {
   const edges = [],
     nodes = [];
@@ -1310,12 +1322,14 @@ $("hint").onclick = () =>
       "</h2><p>" +
       l.hint +
       "</p>" +
-      (l.tree ? treeHint() : ""),
+      (l.tree ? treeHint() : l.dfaTable?automatonHint():""),
   );
 $("guide").onclick = () =>
   popup(
     (freeLab
       ? "<small>Field guide</small><h2>Free lab</h2><p>Set up one or more independent cases using the pencil. Each run starts with your original IN, registers and rack. Unchecked output and rack goals are observed rather than judged. You may finish with unused inputs or samples on the data stack; every CALL must still return.</p><p><b>LOAD A</b> reads a register; <b>LOAD [A]</b> reads a rack cell. N is read-only and contains the rack length. The data and return stacks can be inspected with the stack button.</p><p><b>Run</b> animates the selected case; the lightning bolt runs all cases and opens an inspectable report from the result button. No stars or campaign progress are awarded.</p>"
+      : l.symbolic
+      ? "<small>Field guide</small><h2>"+wings[l.wing]+"</h2><p>A word is a sequence of individual samples, including the empty word ∅. Process it one symbol at a time. Case-sensitive equality never converts numbers into letters.</p>"+(l.automaton?"<p>An automaton is a finite collection of states. Each symbol chooses the next state; at the end, accepting states send 1 and rejecting states send 0 (unless the mission requests another result). A state can be a position in the program, not necessarily a number in memory.</p>":"")+(l.indexed?"<p>The rack is a read-only sequence. A bracketed operand refers to the cell at the register’s index. N is its length.</p>":"")
       : l.linked
       ? "<small>Field guide</small><h2>Linked structures</h2><p>Each cell holds the index of the next cell. Start at the first number in IN. Several links may lead to the same cell. A root points to itself.</p><p><b>LOAD [A]</b> then <b>STORE A</b> follows one link. N is the number of cells. Only bracketed operands access the rack.</p><p>Tap the three dots to see the original path. Blue nodes lead into a green cycle. Letters show the current registers. Gold marks the active cell.</p>" +
         (l.readOnlyRack ? "<p>The rack is read-only.</p>" : "")
@@ -1341,6 +1355,8 @@ $("guide").onclick = () =>
             : "") +
           "The stack holds 64 samples.</p>"
         : "") +
+      (l.conditions.includes("EQ") ? "<p><b>IF EQ</b> compares the held sample with the selected table or rack cell, without changing either. Letters and numbers are distinct. A bracketed comparison costs one rack read." : "") +
+      (l.conditions.includes("END") ? "<p><b>IF END</b> jumps when IN is exhausted, even with empty paws. It does not consume a sample. Unlike TAKE on empty IN, it lets the program finish its calculation first.</p>" : "") +
       (l.ops.includes("CALL")
         ? "<p><b>Procedures</b> · CALL saves the next line on a separate return stack. RET goes back there. Tables and samples are shared. Finish every call with RET. Use TAKE on empty IN in the main program to stop before the routine.</p><p>At a CALL, use ↷ or Shift + F10 to run to its return or the next breakpoint. For recursion, call the same entry again, up to 64 calls deep.</p>"
         : "") +
@@ -1616,13 +1632,13 @@ function lineClick(e) {
   }
   const arg = e.target.closest(".arg")?.dataset.arg;
   if (
-    pending?.kind === "target" &&
+    pending &&
     pending.i === i &&
-    (arg === "n" || arg === "cond")
+    (arg === "n" || arg === "cond" || arg === "table" || arg === "target")
   ) {
+    const prior=pending;
     choose(i, arg);
-    pending = { i, kind: "target" };
-    render();
+    if(arg==="n"){pending=prior;render();}
     return;
   }
   if (pending?.kind === "target") {
@@ -1630,7 +1646,7 @@ function lineClick(e) {
       $("status").textContent = "Choose an earlier line.";
       return;
     }
-    change(pending.i, { target: code[i].id });
+    bind(pending.i, { target: code[i].id });
     return;
   }
   if (!code[i].op) {
@@ -1642,7 +1658,7 @@ function lineClick(e) {
   }
   const kind = arg;
   if (kind) choose(i, kind);
-  else if (memory.includes(code[i].op)) choose(i, "table");
+  else if (usesOperand(code[i])) choose(i, "table");
   else if (branches.includes(code[i].op)) choose(i, "target");
 }
 $("lines").onclick = lineClick;
@@ -1708,7 +1724,7 @@ document.addEventListener("pointerdown", (e) => {
     !source ||
     e.button !== 0 ||
     drag ||
-    (pending?.kind === "target" && rowAt(e) >= 0)
+    (pending && rowAt(e) >= 0)
   )
     return;
   const i = rowAt(e);

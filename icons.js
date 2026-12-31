@@ -62,7 +62,7 @@ export const help = {
   SUB: "Subtract the table from the held number.",
   INC: "Increase a table by one and pick up the new value.",
   DEC: "Decrease a table by one and pick up the new value.",
-  IF: "Jump if the held value matches the condition. NEG means negative, POS means positive.",
+  IF: "Jump when the selected condition is true. EQ compares with a table; END checks whether IN is exhausted.",
   JUMP: "Go to another line. Tap its number to set the destination.",
   REPEAT:
     "End a loop. Select the first line and a total pass count, including this pass.",

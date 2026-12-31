@@ -3,6 +3,10 @@ const writes = ["STORE", "SWAP", "INC", "DEC"];
 export function writable(op) {
     return writes.includes(op);
 }
+// Equality is an ordinary conditional branch with a read-only operand.
+export function usesOperand(c) {
+    return memory.includes(c.op) || (c.op === "IF" && c.cond === "EQ");
+}
 export const branches = ["JUMP", "IF", "REPEAT", "CALL"];
 export function validate(code, level) {
     if (!code.some((c) => c.op))
@@ -15,11 +19,11 @@ export function validate(code, level) {
         const fail = (message) => ({ line, message });
         if (!level.ops.includes(c.op))
             return fail("Unavailable instruction.");
-        if (memory.includes(c.op) &&
+        if (usesOperand(c) &&
             (!c.table || !Object.hasOwn(level.ram, c.table)))
             return fail("Choose a table.");
         if (c.indirect &&
-            (!level.indexed || !memory.includes(c.op) || c.table === "N"))
+            (!level.indexed || !usesOperand(c) || c.table === "N"))
             return fail("Choose an index register.");
         if (c.indirect && level.readOnlyRack && writable(c.op))
             return fail("The rack is read-only.");
@@ -138,7 +142,7 @@ export function step(code, test, prev) {
         return finish();
     if (++s.steps > 4000)
         return fail("Step limit reached. Check your loops.");
-    const { key: t, error } = address(c, s.ram);
+    const { key: t, error } = usesOperand(c) ? address(c, s.ram) : { key: "" };
     if (error)
         return fail(error);
     const { op, cond } = c, a = s.ram[t], h = s.hand;
@@ -155,10 +159,10 @@ export function step(code, test, prev) {
         "CALL",
         "RET",
     ].includes(op) &&
-        !(op === "IF" && cond === "EMPTY") &&
+        !(op === "IF" && (cond === "EMPTY" || cond === "END")) &&
         h === null)
         return fail("Milo’s paws are empty.");
-    if (memory.includes(op)) {
+    if (usesOperand(c)) {
         if (t === "N" && writable(op))
             return fail("N is read-only.");
         // Registers travel with Milo. Only an access to the rack requires walking.
@@ -277,7 +281,11 @@ export function step(code, test, prev) {
             s.pc = dest;
             break;
         case "IF":
-            if (cond === "EMPTY"
+            if (cond === "END"
+                ? s.read === input.length
+                : cond === "EQ"
+                    ? h === a
+                    : cond === "EMPTY"
                 ? s.stack.length === 0
                 : cond === "ZERO"
                     ? h === 0

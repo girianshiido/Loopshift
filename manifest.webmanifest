@@ -1,7 +1,7 @@
 {
   "name": "Loopshift",
   "short_name": "Loopshift",
-  "description": "Program Milo's laboratory in 90 logic puzzles.",
+  "description": "Program Milo's laboratory in 102 programming puzzles.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

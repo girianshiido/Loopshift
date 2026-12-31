@@ -2346,3 +2346,12 @@ dialog.annotationsDialog { width:min(94vw,545px); padding:1.1rem; overflow:auto;
 .rowComment.commentOnly { touch-action:none; }
 .rowComment.commentOnly.ghost { width:min(250px,70vw); }
 @container(min-width:341px) { .rowInstruction .block { min-width:45%; } }
+
+/* A compact, optional view of the current table-driven machine. */
+.dfaHint { width:100%; margin-top:1em; border-collapse:collapse; text-align:center; font-variant-numeric:tabular-nums; }
+.dfaHint caption { text-align:left; font-size:.8em; color:var(--dim); margin-bottom:.35em; }
+.dfaHint th,.dfaHint td { text-align:center; }
+.dfaHint td.accept { color:var(--mint); font-weight:700; background:rgba(115,230,192,.1); }
+/* EQ may use a third chip in the editor. Keep the jump target readable. */
+.rowInstruction .block:has([data-arg=cond]):has([data-arg=table]) .arg[data-arg=table] { flex:0 1 auto; min-width:1.75ch; }
+.rowInstruction .block .arg[data-arg=cond],.rowInstruction .block .arg[data-arg=target] { flex:none; }

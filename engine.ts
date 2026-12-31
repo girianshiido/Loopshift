@@ -33,6 +33,10 @@ const writes = ["STORE", "SWAP", "INC", "DEC"];
 export function writable(op: string) {
   return writes.includes(op);
 }
+// Equality is an ordinary conditional branch with a read-only operand.
+export function usesOperand(c: Line) {
+  return memory.includes(c.op) || (c.op === "IF" && c.cond === "EQ");
+}
 export const branches = ["JUMP", "IF", "REPEAT", "CALL"];
 export function validate(code: Line[], level: Rules) {
   if (!code.some((c) => c.op))
@@ -44,13 +48,13 @@ export function validate(code: Line[], level: Rules) {
     const fail = (message: string) => ({ line, message });
     if (!level.ops.includes(c.op)) return fail("Unavailable instruction.");
     if (
-      memory.includes(c.op) &&
+      usesOperand(c) &&
       (!c.table || !Object.hasOwn(level.ram, c.table))
     )
       return fail("Choose a table.");
     if (
       c.indirect &&
-      (!level.indexed || !memory.includes(c.op) || c.table === "N")
+      (!level.indexed || !usesOperand(c) || c.table === "N")
     )
       return fail("Choose an index register.");
     if (c.indirect && level.readOnlyRack && writable(c.op))
@@ -166,7 +170,7 @@ export function step(code: Line[], test: Case, prev: State): State {
   const c = code[s.pc];
   if (!c || (c.op === "TAKE" && s.read === input.length)) return finish();
   if (++s.steps > 4000) return fail("Step limit reached. Check your loops.");
-  const { key: t, error } = address(c, s.ram);
+  const { key: t, error } = usesOperand(c) ? address(c, s.ram) : { key: "" };
   if (error) return fail(error);
   const { op, cond } = c,
     a = s.ram[t],
@@ -185,11 +189,11 @@ export function step(code: Line[], test: Case, prev: State): State {
       "CALL",
       "RET",
     ].includes(op) &&
-    !(op === "IF" && cond === "EMPTY") &&
+    !(op === "IF" && (cond === "EMPTY" || cond === "END")) &&
     h === null
   )
     return fail("Milo’s paws are empty.");
-  if (memory.includes(op)) {
+  if (usesOperand(c)) {
     if (t === "N" && writable(op)) return fail("N is read-only.");
     // Registers travel with Milo. Only an access to the rack requires walking.
     if (!test.cells || c.indirect) s.place = t;
@@ -309,7 +313,11 @@ export function step(code: Line[], test: Case, prev: State): State {
       break;
     case "IF":
       if (
-        cond === "EMPTY"
+        cond === "END"
+          ? s.read === input.length
+          : cond === "EQ"
+            ? h === a
+            : cond === "EMPTY"
           ? s.stack.length === 0
           : cond === "ZERO"
             ? h === 0

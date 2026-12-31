@@ -26,6 +26,8 @@ export const branchThemes = {
   "Indexed memory": "memory",
   "Search": "memory",
   "Linked structures": "memory",
+  "Strings": "memory",
+  "Finite automata": "logic",
   "Permutations": "advanced",
   "Dynamic programming": "advanced",
 };

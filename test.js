@@ -131,12 +131,198 @@ function parse(str) {
     target: Number(k === "R" ? rest.join("") : a + rest.join("")),
   }));
 }
+const symbolicPrograms = [
+  `loop: TAKE
+    IF EQ A replace
+    send: SEND
+    JUMP loop
+    replace: LOAD B
+    JUMP send`,
+  `loop: IF END done
+    TAKE
+    IF EQ A bump
+    JUMP loop
+    bump: INC B
+    JUMP loop
+    done: LOAD B
+    SEND`,
+  `loop: TAKE
+    IF EQ A loop
+    STORE A
+    SEND
+    JUMP loop`,
+  `loop: IF END done
+    TAKE
+    IF EQ [A] advance
+    INC B
+    advance: INC A
+    JUMP loop
+    done: LOAD B
+    SEND`,
+  `IF END stop
+    TAKE
+    STORE A
+    INC B
+    loop: IF END flush
+    TAKE
+    IF EQ A bump
+    STORE D
+    LOAD A
+    SEND
+    LOAD B
+    SEND
+    LOAD D
+    STORE A
+    LOAD C
+    STORE B
+    bump: INC B
+    JUMP loop
+    flush: LOAD A
+    SEND
+    LOAD B
+    SEND
+    stop: TAKE`,
+  `LOAD N
+    STORE B
+    DEC B
+    loop: LOAD A
+    SUB B
+    IF POS yes
+    IF ZERO yes
+    LOAD [A]
+    IF EQ [B] advance
+    LOAD D
+    SUB D
+    JUMP result
+    advance: INC A
+    DEC B
+    JUMP loop
+    yes: LOAD D
+    result: SEND`,
+  `even: IF END yes
+    TAKE
+    IF EQ A odd
+    JUMP even
+    odd: IF END no
+    TAKE
+    IF EQ A even
+    JUMP odd
+    no: LOAD B
+    JUMP result
+    yes: LOAD C
+    result: SEND`,
+  `base: IF END no
+    TAKE
+    IF EQ A a
+    JUMP base
+    a: IF END no
+    TAKE
+    IF EQ A a
+    IF EQ B ab
+    JUMP base
+    ab: IF END yes
+    TAKE
+    IF EQ A a
+    JUMP base
+    no: LOAD C
+    JUMP result
+    yes: LOAD D
+    result: SEND`,
+  `base: IF END done
+    TAKE
+    IF EQ A a
+    JUMP base
+    a: IF END done
+    TAKE
+    IF EQ A a
+    IF EQ B ab
+    JUMP base
+    ab: IF END done
+    TAKE
+    IF EQ A bump
+    JUMP base
+    bump: INC C
+    JUMP a
+    done: LOAD C
+    SEND`,
+  `a: IF END yes
+    TAKE
+    IF EQ A a
+    IF EQ B b
+    JUMP c
+    b: IF END yes
+    TAKE
+    IF EQ B b
+    IF EQ C c
+    JUMP reject
+    c: IF END yes
+    TAKE
+    IF EQ C c
+    reject: IF END no
+    TAKE
+    JUMP reject
+    no: LOAD D
+    SUB D
+    JUMP result
+    yes: LOAD D
+    result: SEND`,
+  `zero: IF END yes
+    TAKE
+    IF ZERO zero
+    JUMP one
+    one: IF END no
+    TAKE
+    IF ZERO two
+    JUMP zero
+    two: IF END no
+    TAKE
+    IF ZERO one
+    JUMP two
+    no: LOAD A
+    JUMP result
+    yes: LOAD B
+    result: SEND`,
+  `loop: IF END flag
+    TAKE
+    STORE B
+    LOAD A
+    ADD A
+    ADD B
+    STORE C
+    LOAD [C]
+    STORE A
+    JUMP loop
+    flag: LOAD A
+    ADD D
+    STORE C
+    LOAD [C]
+    SEND`,
+];
+function assemble(source) {
+  const labels = new Map(), rows = source.split("\n").map(line=>line.trim()).filter(Boolean);
+  for (const [i,row] of rows.entries()) {
+    const m=/^(\w+):\s*(.*)$/.exec(row);
+    if(m){assert(!labels.has(m[1])); labels.set(m[1],i+1); rows[i]=m[2];}
+  }
+  return rows.map((row,i)=>{
+    const [op,...parts]=row.split(/\s+/), c={id:i+1,op};
+    if(op==="IF")c.cond=parts.shift();
+    if(op==="IF"&&c.cond==="EQ"||["LOAD","STORE","SWAP","INC","DEC","ADD","SUB"].includes(op)){
+      const operand=parts.shift();c.table=operand.replace(/[\[\]]/g,""); c.indirect=operand.startsWith("[");
+    }
+    if(["IF","JUMP","CALL"].includes(op)){c.target=labels.get(parts.shift());assert(c.target,row);}
+    assert.equal(parts.length,0,row);
+    return c;
+  });
+}
+const reference=i=>i<90?parse(solutions[i]):assemble(symbolicPrograms[i-90]);
+
 import { size, grid, put, erase, gaps, closeGaps } from "./slots.js";
 import { writeFileSync } from "node:fs";
 let count = 0;
 const targets = [];
 for (const l of levels) {
-  const code = parse(solutions[l.i]);
+  const code = reference(l.i);
   assert.equal(validate(code, l), undefined, l.name + " " + code.length);
   let total = 0;
   // Test all batches with an empty line before every instruction.
@@ -463,8 +649,8 @@ assert.deepEqual(snapshots[0].stack, []);
 assert.deepEqual(snapshots[0].frames, []);
 for (let k = 1; k < snapshots.length; k++)
   assert.deepEqual(step(procedure, expression, snapshots[k - 1]), snapshots[k]);
-assert.equal(missionOrder.length, 90);
-assert.equal(new Set(missionOrder.map(l=>l.i)).size,90);
+assert.equal(missionOrder.length, 102);
+assert.equal(new Set(missionOrder.map(l=>l.i)).size,102);
 assert.deepEqual(wingLevels[6].map(l=>l.i+1),[38,39,37,40,42,41]);
 assert.deepEqual(wingLevels[7].map(l=>l.i+1),[43,44,47,45,46,48]);
 assert.deepEqual(wingLevels[8].map(l=>l.i+1),[51,49,53,50,52,54]);
@@ -496,6 +682,11 @@ assert.equal(available(levels[84],{84:{}}), true);
 assert.equal(available(levels[85],{84:{}}), false);
 assert.ok(!available(levels[36],completed(0,1,2)));
 assert.ok(available(levels[37],completed(0,1,2)));
+assert.deepEqual(missingWings(15,completed(2)),["Indexed memory"]);
+assert.deepEqual(missingWings(16,completed(0,1,2,3,7)),["Strings"]);
+assert(available(levels[90],completed(0,2,3,7)));
+assert(available(levels[96],completed(0,2,3,7,15)));
+assert(!available(levels[91],completed(0,2,3,7)));
 console.log("Campaign gates, replays and reachability passed.");
 const lookup = levels[66];
 const single = { input: [], cells: [2], expected: [], maxReads: 1 };
@@ -537,7 +728,7 @@ assert.equal(
 assert.equal(run(parse("LA SA"), lookup, { ...single, maxReads: 0 }).reads, 0);
 let searches = 0;
 for (const l of levels.slice(66, 72)) {
-  const code = parse(solutions[l.i]);
+  const code = reference(l.i);
   for (const t of l.tests) {
     const r = run(code, l, t);
     assert.deepEqual(
@@ -706,7 +897,7 @@ console.log(verified + " dynamic programming answers independently verified.");
 
 const historyTrace = new Trace();
 for (const l of levels) {
-  const t = l.tests[0], code = parse(solutions[l.i]);
+  const t = l.tests[0], code = reference(l.i);
   let state = start(l, code, t);
   historyTrace.reset(state);
   assert.equal(historyTrace.end, 0);
@@ -1028,11 +1219,11 @@ assert.deepEqual(rackBanks(16).map(bank=>bank.length),[8,8]);
 console.log("Responsive rack banks, addresses, transfers and inspector watchpoints passed.");
 
 // Review uses precisely the same interpreter and score counters. Check
-// all 90 reference solutions over their entire test suites.
+// all 102 reference solutions over their entire test suites.
 import { inspectSuite, profileBatch, reviewOrder, reviewCase, starCount, campaignOverview, matchesMission } from "./review.js";
 let profiled = 0;
 for (const l of levels) {
-  const code = parse(solutions[l.i]);
+  const code = reference(l.i);
   const result = await inspectSuite(code,l,{sliceMs:Infinity});
   assert(result.allPass,l.name);
   assert.equal(result.passed,l.tests.length);
@@ -1083,6 +1274,6 @@ for (const l of levels) {
   assert(matchesMission(wingLevels[0][0],solved,"optimize"));
   assert(matchesMission(wingLevels[0][1],solved,"next"));
   for (const l of levels) solved[l.i]={size:targets[l.i][0],steps:targets[l.i][1]};
-  assert.deepEqual(campaignOverview(solved),{cleared:90,stars:270,mastered:90,next:0,optimize:0});
+  assert.deepEqual(campaignOverview(solved),{cleared:102,stars:306,mastered:102,next:0,optimize:0});
 }
 console.log(profiled + " profiled reference batches, matching scores, failure navigation, cancellation and campaign filters passed.");

@@ -1,6 +1,6 @@
 # Loopshift
 
-[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v1.5.0
+[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v1.6.0
 
 A programming puzzle game starring Milo, the last scientist on shift. Build a program by dragging blocks into the editor. Tap a table or line to bind a reference. Run the program, step through it in either direction or use the lightning bolt to check all batches instantly.
 
@@ -17,6 +17,35 @@ Complete all six missions of each prerequisite wing. One star per mission is eno
 | Sequences + Stacks | Procedures |
 | Sequences + Array sorting | Dynamic programming |
 | Array sorting + Search | Permutations, Linked structures |
+| Logic + Indexed memory | Strings |
+| Strings | Finite automata |
+
+## Version 1.6.0 — Strings and finite automata
+
+Twelve new missions expand the campaign to 102 missions and 306 stars.
+Letters are individual A–Z samples, and a word is an ordered stream (or a
+read-only rack) of such samples. No new instruction block is needed:
+
+- **IF EQ A** compares the held sample with table/register A. **IF EQ [A]**
+  compares it with the cell indexed by A; it counts as one rack read, even
+  if the comparison is false. Both values are preserved. An empty operand
+  or empty paws is an error. Numbers and letters are never coerced.
+- **IF END** jumps if no samples remain at IN, without consuming a sample
+  or changing the held value. It works even with empty paws. Existing
+  TAKE-on-empty termination and IF EMPTY (data stack) are unchanged.
+- Choose EQ's operand and destination directly in the lab/editor.
+  The free lab supports both conditions and accepts quoted words such as
+  `"MILO"`, expanded into four character samples. `""` is the empty word.
+  A register still holds at most one sample, and all existing limits apply.
+
+**Strings (91–96):** Letter swap, Letter census, Stutter filter, Hamming
+distance, Run-length code, Looking glass (palindrome). **Finite automata
+(97–102):** Even signal, Tail code, Overlapping signals, Three phases,
+Divisible by three, Universal automaton. The final mission runs any supplied
+3-state binary DFA using a read-only transition/acceptance table, with a
+strict read budget. Its hint displays the current machine's transition table.
+The earlier 90 missions, their IDs, scores, drafts and recorded solutions
+are unchanged. Both new wings use existing music themes.
 
 ## Version 1.5.0 — Register aliases and comments
 

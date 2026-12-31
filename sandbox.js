@@ -1,9 +1,9 @@
-import { cleanAliases, cleanComment } from "./annotations.js?v=1.5.0";
+import { cleanAliases, cleanComment } from "./annotations.js?v=1.6.0";
 // The free laboratory is intentionally separate from the campaign and its stars.
 export const LAB_KEY = "loopshift-free-lab-v1";
 export const LAB_LIMIT = 96, CASE_LIMIT = 8, INPUT_LIMIT = 128, RACK_LIMIT = 16;
 export const labOps = ["TAKE","SEND","STORE","LOAD","SWAP","ADD","SUB","INC","DEC","HALF","JUMP","IF","REPEAT","PUSH","POP","CALL","RET"];
-const conditions = ["NEG","ZERO","POS","LETTER","EMPTY"];
+const conditions = ["NEG","ZERO","POS","LETTER","EMPTY","EQ","END"];
 const registers = ["A","B","C","D"];
 const integer = n => Number.isSafeInteger(n);
 const value = x => integer(x) || typeof x === "string" && /^[A-Z]$/.test(x);
@@ -17,13 +17,15 @@ const values = (a, max, accepts, field, min=0) => {
 
 export function parseValues(text, {empty=false,max=INPUT_LIMIT,field="Values"}={}) {
   const tokens = String(text).trim().split(/[\s,;]+/).filter(Boolean);
-  check(tokens.length <= max, field + ": at most " + max + " values.");
-  return tokens.map(t => {
+  const result=tokens.flatMap(t => {
     if (empty && /^[.·_]$/.test(t)) return null;
     if (/^[+-]?\d+$/.test(t) && integer(Number(t))) return Number(t);
     if (/^[A-Za-z]$/.test(t)) return t.toUpperCase();
-    throw new Error(field + ": use integers" + (empty ? ", A–Z or . for an empty cell." : " or A–Z."));
+    if (/^"[A-Za-z]*"$/.test(t)) return [...t.slice(1,-1).toUpperCase()];
+    throw new Error(field + ": use integers, A–Z, quoted words" + (empty ? " or . for an empty cell." : "."));
   });
+  check(result.length<=max,field+": at most "+max+" values.");
+  return result;
 }
 export const formatValues = a => a.map(x=>x === null ? "." : String(x)).join(" ");
 export function parseRegister(text,key) {

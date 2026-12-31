@@ -1,5 +1,5 @@
-import { configFields, configFromFields, CASE_LIMIT, RACK_LIMIT, cleanLab } from "./sandbox.js?v=1.5.0";
-import { icon } from "./icons.js?v=1.5.0";
+import { configFields, configFromFields, CASE_LIMIT, RACK_LIMIT, cleanLab, parseValues, formatValues } from "./sandbox.js?v=1.6.0";
+import { icon } from "./icons.js?v=1.6.0";
 
 // All fields are staged locally; cancel, escape and backdrop never mutate the draft.
 export function setupLab(article,draft,{apply,backup,restore,damaged}) {
@@ -33,7 +33,7 @@ export function setupLab(article,draft,{apply,backup,restore,damaged}) {
           <div><label class="labCheck"><input name="checkRack" type="checkbox"> Expected rack</label><textarea rows="2" name="final" placeholder="1 2 3 4" aria-label="Expected rack" autocomplete="off" spellcheck="false" maxlength="340"></textarea></div>
         </div>
         <div class="labBudgets"><label>Max reads <input name="maxReads" type="number" min="0" max="4000" step="1" inputmode="numeric" placeholder="None"></label><label>Max writes <input name="maxWrites" type="number" min="0" max="4000" step="1" inputmode="numeric" placeholder="None"></label></div>
-        <small class="labSyntax">Integers or A–Z, separated by spaces. Use . for empty cells. Registers and read-only mode apply to all cases.</small>
+        <small class="labSyntax">Integers or A–Z, separated by spaces. "MILO" expands to M I L O. Use . for empty cells. Registers and read-only mode apply to all cases.</small>
         <div class="labError" role="alert"></div>
         <div class="labActions"><button type="button" id="labBackup" title="Download the current lab backup">${icon("install")} Backup</button><button type="button" id="labRestore">${icon("file")} Restore</button><input type="file" id="labUpload" accept=".json,application/json" hidden><div class="grow"></div><button type="submit" class="labApply">Apply</button></div>
         ${damaged?'<button type="button" id="labDamaged">Export unreadable draft</button>':""}
@@ -62,13 +62,18 @@ export function setupLab(article,draft,{apply,backup,restore,damaged}) {
       capture();if(fields.cases.length>1){fields.cases.splice(selected,1);selected=Math.min(selected,fields.cases.length-1);draw();}
     };
     article.querySelector("#randomRack").onclick=()=>{
-      const count=Math.max(1,Math.min(RACK_LIMIT,f.cells.value.trim().split(/[\s,;]+/).filter(Boolean).length||8));
-      f.cells.value=Array.from({length:count},()=>Math.floor(Math.random()*19)-9).join(" ");
+      try {
+        const count=Math.max(1,parseValues(f.cells.value,{empty:true,max:RACK_LIMIT,field:"Rack"}).length||8);
+        f.cells.value=Array.from({length:count},()=>Math.floor(Math.random()*19)-9).join(" ");
+        err.textContent="";
+      } catch(e){err.textContent=e.message;}
     };
     article.querySelector("#shuffleRack").onclick=()=>{
-      const a=f.cells.value.trim().split(/[\s,;]+/).filter(Boolean);
-      for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
-      f.cells.value=a.join(" ");
+      try {
+        const a=parseValues(f.cells.value,{empty:true,max:RACK_LIMIT,field:"Rack"});
+        for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+        f.cells.value=formatValues(a); err.textContent="";
+      } catch(e){err.textContent=e.message;}
     };
     form.onsubmit=e=>{
       e.preventDefault();capture();
