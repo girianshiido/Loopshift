@@ -1,6 +1,6 @@
 # Loopshift
 
-[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v1.7.0
+[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v1.10.0
 
 A programming puzzle game starring Milo, the last scientist on shift. Build a program by dragging blocks into the editor. Tap a table or line to bind a reference. Run the program, step through it in either direction or use the lightning bolt to check all batches instantly.
 
@@ -19,6 +19,12 @@ Complete all six missions of each prerequisite wing. One star per mission is eno
 | Array sorting + Search | Permutations, Linked structures |
 | Logic + Indexed memory | Strings |
 | Strings | Finite automata |
+
+## Version 1.10.0 — Progressive hints
+
+Every one of the 102 missions has three individually curated stages, from a brief **Nudge** to an algorithmic **Strategy** and a block-oriented **Implementation** note. Open the lightbulb to see the first stage, then explicitly reveal more only if needed. Previously revealed stages can be revisited without revealing additional guidance. The last unlocked stage is restored when revisiting a mission or reopening a saved game; new saves start with no revealed stages. Hint progress is isolated per campaign and is included in save exports, not shared programs.
+
+Hints never insert code, change certification, alter the program or affect stars. They do not leak across campaigns or from free lab, which retains its experiment setup button. Tree diagrams and automaton transition tables are case specifications and remain available at every hint stage. The first-day tutorial may spell out its two blocks; later implementation hints offer practical instructions without a complete numbered listing. All content is available offline.
 
 ## Version 1.9.0 — Laboratory wings
 

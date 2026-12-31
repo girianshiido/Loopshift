@@ -1,7 +1,8 @@
-import { cleanAliases, cleanComment } from "./annotations.js?v=1.9.0";
-import { levels, available, missionOrder, revisionIds, newGoalIds, wingLevels } from "./levels.js?v=1.9.0";
-import { MAX_SOLUTIONS, MAX_NAME, bestResult } from "./solutions.js?v=1.9.0";
-import { run } from "./engine.js?v=1.9.0";
+import { cleanHintProgress } from "./hints.js?v=1.10.0";
+import { cleanAliases, cleanComment } from "./annotations.js?v=1.10.0";
+import { levels, available, missionOrder, revisionIds, newGoalIds, wingLevels } from "./levels.js?v=1.10.0";
+import { MAX_SOLUTIONS, MAX_NAME, bestResult } from "./solutions.js?v=1.10.0";
+import { run } from "./engine.js?v=1.10.0";
 
 const revised = new Set(revisionIds), newGoal = new Set(newGoalIds);
 // Validate archived code against the original mission, not a new palette/cap.
@@ -35,7 +36,7 @@ const previousRules = {
 const key = "loopshift-campaigns";
 const legacy = "loopshift-v1";
 export const fresh = (slot) => ({
-  revision: 5, archive: {}, solutions: {}, at: 0, afterWin: false, speed: 1, programs: {}, solved: {}, name: "Milo " + (slot + 1),
+  revision: 5, archive: {}, solutions: {}, hintProgress: {}, at: 0, afterWin: false, speed: 1, programs: {}, solved: {}, name: "Milo " + (slot + 1),
 });
 export function resumePlan(game) {
   const current = levels[game.at];
@@ -129,6 +130,7 @@ function clean(source, slot) {
   const old = source.revision === undefined;
   const game = fresh(slot);
   game.at = source.at;
+  game.hintProgress = cleanHintProgress(source.hintProgress,levels);
   if (typeof source.name === "string" && source.name.trim())
     game.name = source.name.trim().slice(0, 24);
   if ([1,2,4,8,32].includes(source.speed)) game.speed = source.speed;

@@ -1,18 +1,19 @@
-import { applyRoomTheme,roomTheme,styleText,emblem } from "./themes.js?v=1.9.0";
-import { encodeProgram, parseProgram, importCapacity, addImportedSolution, importedExperiment } from "./exchange.js?v=1.9.0";
-import { setupExport, setupImport, setupPreview } from "./exchange-ui.js?v=1.9.0";
-import { setupComparison } from "./compare-ui.js?v=1.9.0";
-import { snapshotProgram } from "./compare.js?v=1.9.0";
-import { ALIAS_LIMIT, COMMENT_LIMIT, cleanAliases, withComment, namedOperand, hasRow, sameExecution } from "./annotations.js?v=1.9.0";
-import { MAX_SOLUTIONS, MAX_NAME, ensureSolutions, activeSolution, solutionGrid, solutionRows, solutionSize, saveDraft, recordResult, selectSolution, createSolution, duplicateSolution, renameSolution, deleteSolution, restoreBest } from "./solutions.js?v=1.9.0";
-import { labLevel, labStorage } from "./sandbox.js?v=1.9.0";
-import { setupLab } from "./lab-ui.js?v=1.9.0";
-import { inspectSuite, reviewOrder, reviewCase, starCount, campaignOverview, matchesMission } from "./review.js?v=1.9.0";
-import { Trace, memoryView, watchHit, BreakpointGate } from "./trace.js?v=1.9.0";
-import { cycleDiagram, routeDiagram } from "./cycles.js?v=1.9.0";
-import { targets } from "./targets.js?v=1.9.0";
-import { grid, erase, put, size, gaps, closeGaps, remapBreakpoints } from "./slots.js?v=1.9.0";
-import { levels, wings, readTree, available, missingWings, wingLevels, missionOrder, nextMission } from "./levels.js?v=1.9.0";
+import { hintsFor,hintTitles,hintCount,revealedHints,revealHint } from "./hints.js?v=1.10.0";
+import { applyRoomTheme,roomTheme,styleText,emblem } from "./themes.js?v=1.10.0";
+import { encodeProgram, parseProgram, importCapacity, addImportedSolution, importedExperiment } from "./exchange.js?v=1.10.0";
+import { setupExport, setupImport, setupPreview } from "./exchange-ui.js?v=1.10.0";
+import { setupComparison } from "./compare-ui.js?v=1.10.0";
+import { snapshotProgram } from "./compare.js?v=1.10.0";
+import { ALIAS_LIMIT, COMMENT_LIMIT, cleanAliases, withComment, namedOperand, hasRow, sameExecution } from "./annotations.js?v=1.10.0";
+import { MAX_SOLUTIONS, MAX_NAME, ensureSolutions, activeSolution, solutionGrid, solutionRows, solutionSize, saveDraft, recordResult, selectSolution, createSolution, duplicateSolution, renameSolution, deleteSolution, restoreBest } from "./solutions.js?v=1.10.0";
+import { labLevel, labStorage } from "./sandbox.js?v=1.10.0";
+import { setupLab } from "./lab-ui.js?v=1.10.0";
+import { inspectSuite, reviewOrder, reviewCase, starCount, campaignOverview, matchesMission } from "./review.js?v=1.10.0";
+import { Trace, memoryView, watchHit, BreakpointGate } from "./trace.js?v=1.10.0";
+import { cycleDiagram, routeDiagram } from "./cycles.js?v=1.10.0";
+import { targets } from "./targets.js?v=1.10.0";
+import { grid, erase, put, size, gaps, closeGaps, remapBreakpoints } from "./slots.js?v=1.10.0";
+import { levels, wings, readTree, available, missingWings, wingLevels, missionOrder, nextMission } from "./levels.js?v=1.10.0";
 import {
   start,
   step,
@@ -20,16 +21,16 @@ import {
   branches,
   usesOperand,
   writable,
-} from "./engine.js?v=1.9.0";
-import { icon, help } from "./icons.js?v=1.9.0";
-import { display, travel } from "./scene.js?v=1.9.0";
+} from "./engine.js?v=1.10.0";
+import { icon, help } from "./icons.js?v=1.10.0";
+import { display, travel } from "./scene.js?v=1.10.0";
 const $ = (id) => document.getElementById(id);
 const dialog = document.querySelector("dialog"),
   article = document.querySelector("article");
 const pad = (n) => String(n).padStart(2, "0");
-import { campaigns, fresh, imported, exported, resume, resumePlan, recoverDamaged } from "./saves.js?v=1.9.0";
-import { themeFor } from "./soundtrack.js?v=1.9.0";
-import { soundButtons, cue, notice, musicScene, updateGuard } from "./app.js?v=1.9.0";
+import { campaigns, fresh, imported, exported, resume, resumePlan, recoverDamaged } from "./saves.js?v=1.10.0";
+import { themeFor } from "./soundtrack.js?v=1.10.0";
+import { soundButtons, cue, notice, musicScene, updateGuard } from "./app.js?v=1.10.0";
 const params = new URLSearchParams(location.search);
 const practice = params.has("practice");
 const guest = practice || params.has("guest");
@@ -1010,7 +1011,7 @@ function popup(html, atlas = false) {
   cancelComparison();
   cancelCheck();
   pause();
-  dialog.classList.remove("reviewDialog","labSetupDialog","solutionsDialog","annotationsDialog","comparisonDialog","exchangeDialog");
+  dialog.classList.remove("reviewDialog","labSetupDialog","solutionsDialog","annotationsDialog","comparisonDialog","exchangeDialog","hintDialog");
   if (!onTitle) update();
   dialog.classList.toggle("atlas", atlas);
   article.innerHTML = html;
@@ -1366,17 +1367,52 @@ function treeHint() {
   const w = Math.max(leaves * 40, 40);
   return `<svg class="treeHint" role="img" aria-label="Prefix tree. Gold marks the next input." viewBox="0 0 ${w} ${bottom + 20}" style="max-width:${w}px"><g stroke="#6688a1" stroke-width="2">${edges.join("")}</g>${nodes.join("")}</svg>`;
 }
-$("hint").onclick = () =>
-  freeLab?editLab():popup(
-    "<small>Lab note " +
-      pad(l.number) +
-      "</small><h2>" +
-      l.name +
-      "</h2><p>" +
-      l.hint +
-      "</p>" +
-      (l.tree ? treeHint() : l.dfaTable?automatonHint():""),
-  );
+// Only render the selected hint; later guidance is never shown or inserted
+// into the accessibility tree until the player explicitly requests it.
+function showHints() {
+  const hints = hintsFor(l);
+  if (!hints.length) return;
+  const level=l, game=data;
+  let count=revealedHints(game,level);
+  if(!count) { count=revealHint(game,level,1); save(); }
+  let current=count;
+  popup(`<small>Hint · ${pad(level.number)}</small><h2>${escapeText(level.name)}</h2>
+    <div id="hintStages" class="hintStages" role="group" aria-label="Hint stages"></div>
+    <section class="hintCard" aria-live="polite" aria-atomic="true"><h3 id="hintStage"></h3><p id="hintText"></p></section>
+    <div class="hintActions"><button id="hintNext" class="primary">Reveal next hint</button></div>
+    ${level.tree||level.dfaTable?'<div class="hintReference"><small>Case reference</small>'+(level.tree?treeHint():automatonHint())+'</div>':""}`);
+  dialog.classList.add("hintDialog");
+  const stages=$("hintStages"), next=$("hintNext");
+  // Keep the controls stable as a hint changes, to preserve keyboard focus.
+  for(let i=1;i<=hintCount;i++) {
+    const b=document.createElement("button");
+    b.type="button";
+    b.textContent=i+" · "+hintTitles[i-1];
+    b.onclick=()=>{if(i<=count){current=i;render();}};
+    stages.append(b);
+  }
+  function render() {
+    $("hintStage").textContent=hintTitles[current-1];
+    $("hintText").textContent=hints[current-1];
+    Array.from(stages.children).forEach((b,i)=>{
+      b.disabled=i+1>count;
+      b.setAttribute("aria-pressed",String(i+1===current));
+      b.classList.toggle("revealed",i+1<=count);
+    });
+    next.textContent=current===hintCount?"Back to code":current<count?"Next hint":"Reveal "+hintTitles[current].toLowerCase();
+  }
+  next.onclick=()=>{
+    if(current===hintCount){dialog.close();return;}
+    if(current===count){
+      const unlocked=revealHint(game,level,count+1);
+      if(unlocked===count)return;
+      count=unlocked;save();
+    }
+    current++;render();
+  };
+  render();
+}
+$("hint").onclick = () => freeLab?editLab():showHints();
 $("guide").onclick = () =>
   popup(
     (freeLab

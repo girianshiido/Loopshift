@@ -2576,3 +2576,24 @@ dialog.exchangeDialog { width:min(94vw,600px); padding:1.15rem; overflow:auto; }
   .themedWing.locked .gate { min-width:0; }
   .wingKicker { gap:.25em; }
 }
+
+/* Progressive lab notes: one short note at a time, no spoilers above it. */
+dialog.hintDialog { width:min(94vw,560px); padding:1.2rem; overflow:auto; }
+.hintDialog h2 { margin-bottom:.85rem; }
+.hintStages { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.35rem; }
+.hintStages button { min-width:0; min-height:2.55rem; padding:.45rem .3rem; font-size:.8rem; color:var(--dim); border:1px solid #375165; border-radius:9px; background:#192e3d; }
+.hintStages button:disabled { opacity:.48; }
+.hintStages button.revealed { color:#eaf4f5; }
+.hintStages button[aria-pressed="true"] { border-color:var(--mint); background:#24483f; color:var(--mint); font-weight:700; }
+.hintCard { margin:.75rem 0; padding:.8rem .9rem; border-radius:12px; background:#102a38; border:1px solid #355265; }
+.hintCard h3 { position:absolute; width:1px; height:1px; margin:-1px; overflow:hidden; clip-path:inset(50%); }
+.hintCard p { margin:0; line-height:1.58; }
+.hintActions { display:block; }
+.hintActions button { min-height:2.65rem; }
+.hintReference { border-top:1px solid #345266; margin-top:.85rem; padding-top:.7rem; }
+.hintReference svg { display:block; margin:.5em auto 0; }
+@media(max-width:480px) {
+  dialog.hintDialog { padding:.85rem; }
+  .hintStages button { font-size:.72rem; }
+  .hintCard { padding:.65rem; }
+}
