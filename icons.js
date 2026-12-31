@@ -1,4 +1,6 @@
 const icons = {
+  share: "M12 16V3M7 8l5-5 5 5M4 13v8h16v-8",
+  link: "M10 13l4-4M8 16l-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0M16 8l2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0",
   compare: "M3 3v18h18M7 17v-6h3v6z M13 17V6h3v11z M19 17V9h2v8z",
   pin: "M9 3h6l-1 6 4 4v2H6v-2l4-4z M12 15v7",
   annotate: "M4 4h16v13H9l-5 4z M8 8h8 M8 12h5",

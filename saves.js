@@ -1,7 +1,7 @@
-import { cleanAliases, cleanComment } from "./annotations.js?v=1.7.0";
-import { levels, available, missionOrder, revisionIds, newGoalIds, wingLevels } from "./levels.js?v=1.7.0";
-import { MAX_SOLUTIONS, MAX_NAME, bestResult } from "./solutions.js?v=1.7.0";
-import { run } from "./engine.js?v=1.7.0";
+import { cleanAliases, cleanComment } from "./annotations.js?v=1.8.0";
+import { levels, available, missionOrder, revisionIds, newGoalIds, wingLevels } from "./levels.js?v=1.8.0";
+import { MAX_SOLUTIONS, MAX_NAME, bestResult } from "./solutions.js?v=1.8.0";
+import { run } from "./engine.js?v=1.8.0";
 
 const revised = new Set(revisionIds), newGoal = new Set(newGoalIds);
 // Validate archived code against the original mission, not a new palette/cap.

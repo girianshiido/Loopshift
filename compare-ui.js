@@ -1,5 +1,5 @@
-import {benchmarkPair,metrics,metricKeys,axes,groupCosts,largestDifference,relative} from "./compare.js?v=1.7.0";
-import {icon} from "./icons.js?v=1.7.0";
+import {benchmarkPair,metrics,metricKeys,axes,groupCosts,largestDifference,relative} from "./compare.js?v=1.8.0";
+import {icon} from "./icons.js?v=1.8.0";
 const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 const number=n=>n===null||n===undefined?"—":n.toLocaleString("en",{maximumFractionDigits:2});
 const colors=["#69ebbe","#ffbf78"];

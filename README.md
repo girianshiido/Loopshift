@@ -20,6 +20,16 @@ Complete all six missions of each prerequisite wing. One star per mission is eno
 | Logic + Indexed memory | Strings |
 | Strings | Finite automata |
 
+## Version 1.8.0 — Program exchange
+
+Use the share icon in the editor (or Solutions → Share / import) to export any solution, the current experiment or its pinned baseline. Copy a share link, use the device's share sheet where supported, download a `.loopshift.json` file, or copy a numbered, human-readable listing. Links embed the program in the URL fragment; there is no server-side upload. A long program or experiment may exceed the 12,000-character URL limit; use the file instead.
+
+Use Import program on the title screen, or the Import tab in the editor, to preview a file or pasted link/JSON. Shared links open the same preview. Mission exports carry a stable mission ID; visible line numbers encode branch destinations, including empty rows. Register aliases and comments are preserved. Imports create independent drafts in the selected eligible campaign (or fill its untouched first slot); locked missions and six-solution limits are respected. Test the imported program to earn stars normally. Files do not contain scores, other solutions, campaign names or progress.
+
+Free lab exports also contain register values, IN and rack cases, expected outcomes, and read/write limits. Open in a temporary laboratory without touching the saved experiment, or explicitly import into the saved free lab after optionally backing up the old experiment. Temporary experiments can be edited, benchmarked and exported. The original comparison baseline is not overwritten unless the saved laboratory is explicitly replaced.
+
+The editor also retains its scroll position when selecting blank lines, modifying operands, or redrawing rows. Intentional navigation to the active instruction still scrolls when necessary.
+
 ## Version 1.7.0 — Performance comparison
 
 Open **Solutions → Compare** (or Optimization → Compare) after saving at

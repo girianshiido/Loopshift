@@ -2441,3 +2441,27 @@ dialog.comparisonDialog { width:min(94vw,820px); max-height:93dvh; padding:1.2re
   .compareCard strong { font-size:.78rem; }
   .chartPanel { padding:.35rem; }
 }
+
+/* Exchange is a single editor action; imported code is always previewed first. */
+#choices #importProgram { grid-column:1/-1; min-height:2.1rem; padding:.3em; font-size:.84rem; background:transparent; box-shadow:none; color:#bad5e4; }
+#exchange { color:#bcd8e7; background:#1b3b4e; flex:none; }
+#exchange:hover { background:#29576c; color:var(--mint); }
+#scroll { overflow-anchor:none; }
+dialog.exchangeDialog { width:min(94vw,600px); padding:1.15rem; overflow:auto; }
+.exchangeDialog h2 { margin:.15em 1.5em .55em 0; overflow-wrap:anywhere; }
+.exchangeTabs,.exchangeActions { display:flex; flex-wrap:wrap; gap:.45rem; margin:.6rem 0; }
+.exchangeTabs button,.exchangeActions button { flex:1 1 auto; min-height:2.5rem; gap:.4em; }
+.exchangeTabs button[aria-pressed=true] { border:1px solid #65cfb5; color:var(--mint); background:#244c4d; opacity:1; }
+.exchangeField { display:grid; gap:.35rem; margin:.65rem 0; color:#bdd7e5; }
+.exchangeDialog :is(textarea,select) { width:100%; min-width:0; color:#e4f4f4; background:#0b2232; border:1px solid #395c70; border-radius:8px; padding:.65em; font:inherit; font-size:max(16px,.9rem); user-select:text; -webkit-user-select:text; }
+.exchangeDialog .exchangeListing { font:500 .84rem/1.5 ui-monospace,Menlo,monospace; white-space:pre; resize:vertical; height:clamp(7rem,25dvh,17rem); color:#a9e7d4; }
+.exchangeDialog p { margin:.45rem 0; }
+.exchangeContext { color:#b8d5e0; font-size:.87rem; }
+.exchangeHelp,.exchangeIssue,.exchangeStatus { color:#b3cedd; font-size:.83rem; }
+.exchangeIssue.warn { color:var(--gold); }
+.exchangeStatus:not(:empty) { border-left:2px solid var(--mint); padding-left:.55em; }
+.exchangeDialog .primary { min-height:2.6rem; }
+.exchangeDialog textarea[hidden],.exchangeDialog input[hidden] { display:none; }
+@container(max-width:290px) { #editor header #size { font-size:.73rem; padding-inline:.2em; } #exchange svg { width:.95em;height:.95em; } }
+@media(max-height:480px) and (orientation:landscape) { #choices #importProgram { min-height:1.6rem; padding:.15em; } }
+@media(max-width:420px) { dialog.exchangeDialog { padding:.85rem; } .exchangeActions button { font-size:.85rem; } }

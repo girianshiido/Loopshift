@@ -1,4 +1,4 @@
-import { cleanAliases, cleanComment } from "./annotations.js?v=1.7.0";
+import { cleanAliases, cleanComment } from "./annotations.js?v=1.8.0";
 // The free laboratory is intentionally separate from the campaign and its stars.
 export const LAB_KEY = "loopshift-free-lab-v1";
 export const LAB_LIMIT = 96, CASE_LIMIT = 8, INPUT_LIMIT = 128, RACK_LIMIT = 16;

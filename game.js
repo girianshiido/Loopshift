@@ -1,15 +1,17 @@
-import { setupComparison } from "./compare-ui.js?v=1.7.0";
-import { snapshotProgram } from "./compare.js?v=1.7.0";
-import { ALIAS_LIMIT, COMMENT_LIMIT, cleanAliases, withComment, namedOperand, hasRow, sameExecution } from "./annotations.js?v=1.7.0";
-import { MAX_SOLUTIONS, MAX_NAME, ensureSolutions, activeSolution, solutionGrid, solutionRows, solutionSize, saveDraft, recordResult, selectSolution, createSolution, duplicateSolution, renameSolution, deleteSolution, restoreBest } from "./solutions.js?v=1.7.0";
-import { labLevel, labStorage } from "./sandbox.js?v=1.7.0";
-import { setupLab } from "./lab-ui.js?v=1.7.0";
-import { inspectSuite, reviewOrder, reviewCase, starCount, campaignOverview, matchesMission } from "./review.js?v=1.7.0";
-import { Trace, memoryView, watchHit, BreakpointGate } from "./trace.js?v=1.7.0";
-import { cycleDiagram, routeDiagram } from "./cycles.js?v=1.7.0";
-import { targets } from "./targets.js?v=1.7.0";
-import { grid, erase, put, size, gaps, closeGaps, remapBreakpoints } from "./slots.js?v=1.7.0";
-import { levels, wings, readTree, available, missingWings, wingLevels, missionOrder, nextMission } from "./levels.js?v=1.7.0";
+import { encodeProgram, parseProgram, importCapacity, addImportedSolution, importedExperiment } from "./exchange.js?v=1.8.0";
+import { setupExport, setupImport, setupPreview } from "./exchange-ui.js?v=1.8.0";
+import { setupComparison } from "./compare-ui.js?v=1.8.0";
+import { snapshotProgram } from "./compare.js?v=1.8.0";
+import { ALIAS_LIMIT, COMMENT_LIMIT, cleanAliases, withComment, namedOperand, hasRow, sameExecution } from "./annotations.js?v=1.8.0";
+import { MAX_SOLUTIONS, MAX_NAME, ensureSolutions, activeSolution, solutionGrid, solutionRows, solutionSize, saveDraft, recordResult, selectSolution, createSolution, duplicateSolution, renameSolution, deleteSolution, restoreBest } from "./solutions.js?v=1.8.0";
+import { labLevel, labStorage } from "./sandbox.js?v=1.8.0";
+import { setupLab } from "./lab-ui.js?v=1.8.0";
+import { inspectSuite, reviewOrder, reviewCase, starCount, campaignOverview, matchesMission } from "./review.js?v=1.8.0";
+import { Trace, memoryView, watchHit, BreakpointGate } from "./trace.js?v=1.8.0";
+import { cycleDiagram, routeDiagram } from "./cycles.js?v=1.8.0";
+import { targets } from "./targets.js?v=1.8.0";
+import { grid, erase, put, size, gaps, closeGaps, remapBreakpoints } from "./slots.js?v=1.8.0";
+import { levels, wings, readTree, available, missingWings, wingLevels, missionOrder, nextMission } from "./levels.js?v=1.8.0";
 import {
   start,
   step,
@@ -17,16 +19,16 @@ import {
   branches,
   usesOperand,
   writable,
-} from "./engine.js?v=1.7.0";
-import { icon, help } from "./icons.js?v=1.7.0";
-import { display, travel } from "./scene.js?v=1.7.0";
+} from "./engine.js?v=1.8.0";
+import { icon, help } from "./icons.js?v=1.8.0";
+import { display, travel } from "./scene.js?v=1.8.0";
 const $ = (id) => document.getElementById(id);
 const dialog = document.querySelector("dialog"),
   article = document.querySelector("article");
 const pad = (n) => String(n).padStart(2, "0");
-import { campaigns, fresh, imported, exported, resume, resumePlan, recoverDamaged } from "./saves.js?v=1.7.0";
-import { themeFor } from "./soundtrack.js?v=1.7.0";
-import { soundButtons, cue, notice, musicScene, updateGuard } from "./app.js?v=1.7.0";
+import { campaigns, fresh, imported, exported, resume, resumePlan, recoverDamaged } from "./saves.js?v=1.8.0";
+import { themeFor } from "./soundtrack.js?v=1.8.0";
+import { soundButtons, cue, notice, musicScene, updateGuard } from "./app.js?v=1.8.0";
 const params = new URLSearchParams(location.search);
 const practice = params.has("practice");
 const guest = practice || params.has("guest");
@@ -34,6 +36,7 @@ const book = campaigns(() => localStorage);
 let data, onTitle = true, freeLab = false;
 const labStore = labStorage(()=>localStorage);
 let labDraft = null, labSaved = true;
+let temporaryLab=false, suspendedLab=null, tempDirty=false;
 const unlocked = (l) => available(l, data.solved);
 const breaks = new Set();
 const watched = new Set();
@@ -65,6 +68,7 @@ function cancelComparison(){disposeComparison?.();disposeComparison=null;}
 function save() {
   if (freeLab) {
     labDraft = {...labDraft,program:code,aliases,speed:data.speed,selected:Math.max(0,l.tests.indexOf(test))};
+    if(temporaryLab){tempDirty=true;return;}
     const prior=labSaved;
     labSaved=labStore.persist(labDraft);
     if(prior!==labSaved) update();
@@ -153,7 +157,7 @@ function labView({keepEditor=false}={}) {
   $("labCanvas").prepend($("stage"));
   $("title").hidden=true; $("game").hidden=false;
   setLabMode(true);
-  $("where").textContent="FREE LAB";
+  $("where").textContent=temporaryLab?"TEMPORARY LAB":"FREE LAB";
   $("game").querySelector("h1").textContent="Experiment";
   $("blocks").innerHTML=l.ops.map(op=>block({op},true)).join("");
   $("cases").hidden=false; // even one case can open its report or setup
@@ -186,6 +190,7 @@ function editLab() {
     restore(next) {
       labDraft=next;
       labView();
+      if(temporaryLab){tempDirty=true;return;}
       labSaved=labStore.persist({...next,program:code},{replaceDamaged:true});
       update();
     },
@@ -214,10 +219,10 @@ function block(c, palette = false) {
     '<span class="arg" data-arg="' + kind + '"' + (title?' title="'+escapeText(title)+'"':"") + '>' + escapeText(text) + "</span>";
   let args = "";
   if (!palette) {
-    if (op === "IF") args = arg("cond", c.cond);
+    if (op === "IF") args = arg("cond", c.cond??"?");
     if (usesOperand(c))
       args += arg("table", namedOperand(c,aliases), c.table ? (c.indirect?"Cell at ":"Register ")+c.table+(aliases[c.table]?" · "+aliases[c.table]:"") : "Select operand");
-    if (op === "REPEAT") args = arg("n", c.n + "×");
+    if (op === "REPEAT") args = arg("n", (c.n??"?") + "×");
     if (branches.includes(op)) {
       const k = code.findIndex((x) => x.id === target);
       args += arg(
@@ -229,6 +234,9 @@ function block(c, palette = false) {
   return `<button class="block" data-op="${op}" style="--tint:${color}" title="${help[op]}">${icon(op)}${op}${args}</button>`;
 }
 function render() {
+  // Replacing rows destroys the browser's scroll anchor. Restore the exact
+  // editor viewport before update() optionally reveals the running/target row.
+  const scroll=$("scroll"), top=scroll.scrollTop;
   renderSolutionLabel();
   $("size").textContent = size(code) + " / " + l.limit;
   $("undo").disabled = !history.length;
@@ -259,6 +267,7 @@ function render() {
     const note=!c.comment && !pending?'<button class="noteAdd" aria-label="Add comment to line '+(i+1)+'" title="Add comment to line '+(i+1)+'">'+icon("annotate")+'</button>':"";
     return `<div class="row${marked ? " marked" : ""}${cursor === i ? " selected" : ""}${target ? " target" : ""}${c.comment?" annotated":""}${c.comment&&!c.op?" noteOnly":""}" data-i="${i}"><span class="num${breaks.has(c.id) ? " stopHere" : ""}" title="${c.op ? "Toggle breakpoint" : "Select line"}">${pad(i + 1)}</span><div class="rowContent"><div class="rowInstruction">${content}${note}${cross}</div>${c.op?comment:""}</div></div>`;
   }).join("");
+  scroll.scrollTop=top;
   $("world").classList.toggle(
     "choosing",
     !l.indexed && pending?.kind === "table",
@@ -269,9 +278,9 @@ function visible(i) {
   const a = $("scroll"),
     r = $("lines").children[i];
   if (!r) return;
-  if (r.offsetTop < a.scrollTop) a.scrollTop = r.offsetTop;
-  else if (r.offsetTop + r.offsetHeight > a.scrollTop + a.clientHeight)
-    a.scrollTop = r.offsetTop + r.offsetHeight - a.clientHeight + 3;
+  const bounds=a.getBoundingClientRect(), row=r.getBoundingClientRect();
+  if(row.top<bounds.top) a.scrollTop+=row.top-bounds.top;
+  else if(row.bottom>bounds.top+a.clientHeight) a.scrollTop+=row.bottom-(bounds.top+a.clientHeight)+3;
 }
 function registers(active) {
   const box = $("registers");
@@ -738,7 +747,7 @@ function choose(i, kind) {
     return;
   }
   if (kind === "n") {
-    change(i, { n: c.n === 5 ? 2 : c.n + 1 });
+    change(i, { n: [2,3,4].includes(c.n) ? c.n + 1 : 2 });
     return;
   }
   reset();
@@ -998,7 +1007,7 @@ function popup(html, atlas = false) {
   cancelComparison();
   cancelCheck();
   pause();
-  dialog.classList.remove("reviewDialog","labSetupDialog","solutionsDialog","annotationsDialog","comparisonDialog");
+  dialog.classList.remove("reviewDialog","labSetupDialog","solutionsDialog","annotationsDialog","comparisonDialog","exchangeDialog");
   if (!onTitle) update();
   dialog.classList.toggle("atlas", atlas);
   article.innerHTML = html;
@@ -1109,7 +1118,7 @@ function solutions(message="") {
     '<div class="solutionList">'+cards+'</div><div class="solutionActions">'+
     '<button id="newSolution" '+(full?"disabled":"")+'>'+icon("plus")+' New</button>'+
     '<button id="duplicateSolution" '+(full?"disabled":"")+'>'+icon("duplicate")+' Duplicate current</button>'+
-    '<button id="compareSolutions" '+(book.entries.length<2?"disabled":"")+'>'+icon("compare")+' Compare</button>'+
+    '<button id="compareSolutions" '+(book.entries.length<2?"disabled":"")+'>'+icon("compare")+' Compare</button><button id="shareSolutions">'+icon("share")+' Share / import</button>'+
     '</div><p class="solutionFoot" role="status">'+escapeText(message||(full?"All slots used. Delete one to create another.":"Mission stars and records are shared. Each program is saved separately."))+'</p>');
   dialog.classList.add("solutionsDialog");
   article.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{
@@ -1119,6 +1128,7 @@ function solutions(message="") {
   $("newSolution").onclick=()=>{if(createSolution(data,l))switchEditor();};
   $("duplicateSolution").onclick=()=>{if(duplicateSolution(data,l))switchEditor();};
   $("compareSolutions").onclick=openComparison;
+  $("shareSolutions").onclick=exportDialog;
   article.querySelectorAll("[data-rename]").forEach(b=>b.onclick=()=>{
     const entry=book.entries.find(e=>e.id===+b.dataset.rename);
     popup('<h2>Rename solution</h2><form id="solutionRename"><input aria-label="Solution name" required maxlength="'+MAX_NAME+'"><button class="primary">Save</button></form><button id="cancelSolution">Cancel</button>');
@@ -1270,7 +1280,7 @@ function testBrowser() {
   draw();
 }
 function map() {
-  if(freeLab){title();return;}
+  if(freeLab){if(canLeaveTemporary())title();return;}
   const overview = campaignOverview(data.solved);
   const tracks = wings
     .map((name,k) => {
@@ -1461,6 +1471,7 @@ function summary(game) {
   return game.name + " · " + Object.keys(game.solved).length + " / " + levels.length;
 }
 function title() {
+  restoreSuspendedLab();
   if(freeLab&&new URLSearchParams(location.search).has("lab")){
     const url=new URL(location.href);url.searchParams.delete("lab");
     try{window.history.replaceState(null,"",url);}catch{}
@@ -1486,6 +1497,7 @@ function title() {
   $("newGame").innerHTML = icon("plus") + "New game";
   $("saves").innerHTML = icon("file") + "Saved games";
   $("freeLab").innerHTML = icon("edit") + "Free lab";
+  $("importProgram").innerHTML = icon("file") + "Import program";
   if (!labSaved && labDraft) notice("Free lab was not saved. Reopen it to back up your draft.");
   else if (!storage) notice("Not saved on this device. Export your game before leaving.");
   else if (book.damaged.some(Boolean)) notice("A saved game needs recovery. Open Saved games.");
@@ -1624,7 +1636,121 @@ $("continue").onclick = () => enter(book.last);
 $("newGame").onclick = () => enter(book.free(), true);
 $("saves").onclick = () => manage();
 $("freeLab").onclick=enterLab;
+$("exchange").innerHTML=icon("share");
+$("exchange").onclick=exportDialog;
+$("importProgram").onclick=importDialog;
+function exchangePopup(){
+  popup("");
+  dialog.classList.add("exchangeDialog");
+}
+function exportDialog(){
+  if(onTitle){importDialog();return;}
+  exchangePopup();
+  try{
+    let candidates;
+    if(freeLab){
+      const config=labDraft.config;
+      candidates=[encodeProgram({level:l,program:code,aliases,name:"Experiment",config})];
+      if(labDraft.baseline)candidates.push(encodeProgram({level:l,program:labDraft.baseline.program,aliases:labDraft.baseline.aliases,name:"Baseline",config}));
+    }else{
+      const solutions=ensureSolutions(data,l);
+      const entries=[activeSolution(solutions),...solutions.entries.filter(e=>e.id!==solutions.active)];
+      candidates=entries.map(e=>encodeProgram({level:l,program:solutionRows(data,l,e),aliases:e.aliases,name:e.name}));
+    }
+    setupExport(article,candidates,{base:location.href,download,onImport:importDialog});
+  }catch(e){
+    article.innerHTML='<h2>Share program</h2><p role="status"></p><button id="exchangeImportOnly">Import program</button>';
+    article.querySelector("p").textContent=e.message;
+    $("exchangeImportOnly").onclick=importDialog;
+  }
+}
+function importDialog(){
+  exchangePopup();
+  setupImport(article,{onPreview:previewImport,onExport:onTitle?null:exportDialog});
+}
+function importDestinations(decoded){
+  if(decoded.config)return [];
+  if(!onTitle&&!freeLab){
+    return [{id:"current",label:guest?"Temporary campaign":data.name,reason:importCapacity(data,decoded.level)}];
+  }
+  if(guest)return [{id:"current",label:"Temporary campaign",reason:importCapacity(fresh(0),decoded.level)}];
+  return book.slots.flatMap((game,i)=>{
+    if(book.damaged[i])return [];
+    if(!game)return [{id:i,label:"New game · Slot "+(i+1),reason:importCapacity(fresh(i),decoded.level)}];
+    return [{id:i,label:game.name,reason:importCapacity(game,decoded.level)}];
+  }).sort((a,b)=>Number(!!a.reason)-Number(!!b.reason)||Number(String(b.id)===String(book.last))-Number(String(a.id)===String(book.last)));
+}
+function importMission(decoded,id){
+  if(!canLeaveTemporary())return;
+  const current=id==="current";
+  const slot=current?book.slots.indexOf(data):Number(id);
+  const original=current?(data?.solved?data:fresh(0)):book.slots[slot];
+  const next=JSON.parse(JSON.stringify(original??fresh(slot)));
+  addImportedSolution(next,decoded);
+  if(current&&guest){
+    restoreSuspendedLab();data=next;freeLab=false;playLevel(decoded.level.i);return;
+  }
+  if(!Number.isInteger(slot)||slot<0||slot>=book.slots.length||book.damaged[slot])throw Error("Choose a valid saved game.");
+  const old=book.slots[slot], oldLast=book.last;
+  book.slots[slot]=next;book.last=slot;
+  if(!book.persist()){
+    book.slots[slot]=old;book.last=oldLast;
+    throw Error("Storage is unavailable or changed in another tab. The program was not imported.");
+  }
+  restoreSuspendedLab();freeLab=false;data=next;storage=true;mapFilter="all";
+  playLevel(decoded.level.i);
+}
+function canLeaveTemporary(){
+  return !temporaryLab||!tempDirty||confirm("Leave the temporary lab? Export changes first if you want to keep them.");
+}
+function restoreSuspendedLab(){
+  if(!temporaryLab)return;
+  ({draft:labDraft,saved:labSaved}=suspendedLab);
+  temporaryLab=false;suspendedLab=null;tempDirty=false;
+}
+function openTemporaryExperiment(decoded){
+  if(!canLeaveTemporary())return;
+  restoreSuspendedLab();
+  suspendedLab={draft:labDraft,saved:labSaved};
+  temporaryLab=true;tempDirty=false;labSaved=true;
+  labDraft=importedExperiment(decoded);
+  labView();
+}
+function prepareLabImport(decoded){
+  // The saved experiment remains unchanged until an explicit replacement.
+  const prior=temporaryLab?suspendedLab.draft:labDraft;
+  const saved=temporaryLab?suspendedLab.saved:labSaved;
+  const old=prior&&!saved?prior:labStore.load();
+  const raw=labStore.damaged;
+  exchangePopup();
+  article.innerHTML='<h2>Replace saved free lab?</h2><p>The imported code and cases replace the current saved experiment, including its comparison baseline. Use a temporary lab to keep both.</p><div class="exchangeActions"><button id="backupBeforeImport">'+icon("install")+' Back up current lab</button><button id="confirmLabImport" class="primary">Replace saved lab</button></div><div class="exchangeActions"><button id="cancelLabImport">Back</button></div><p class="exchangeStatus" role="status"></p>';
+  $("backupBeforeImport").onclick=()=>download(raw!==null?"Loopshift-unreadable-lab.json":"Loopshift-free-lab.json",raw??JSON.stringify(old));
+  $("cancelLabImport").onclick=()=>previewImport(decoded);
+  $("confirmLabImport").onclick=()=>{
+    if(!canLeaveTemporary())return;
+    const next=importedExperiment(decoded);
+    if(!labStore.persist(next)){
+      article.querySelector(".exchangeStatus").textContent="Storage is unavailable, damaged or changed in another tab. The saved lab was not replaced.";
+      return;
+    }
+    restoreSuspendedLab();labDraft=next;labSaved=true;labView();
+  };
+}
+function previewImport(decoded){
+  exchangePopup();
+  setupPreview(article,decoded,{destinations:importDestinations(decoded),onMission:id=>importMission(decoded,id),
+    onTemporary:()=>openTemporaryExperiment(decoded),onSaveLab:()=>prepareLabImport(decoded),onBack:importDialog});
+}
+function openSharedHash(){
+  if(!location.hash.startsWith("#program="))return;
+  const hash=location.hash;
+  try{window.history.replaceState(null,"",location.pathname+location.search);}catch{}
+  try{previewImport(parseProgram(hash));}
+  catch(e){importDialog();article.querySelector(".exchangeStatus").textContent=e.message;}
+}
+window.addEventListener("hashchange",openSharedHash);
 updateGuard(() => {
+  if(!canLeaveTemporary())return false;
   if(!labSaved&&labDraft) {
     if(freeLab)update();
     else notice("Back up the unsaved free lab before updating.");
@@ -1647,6 +1773,7 @@ if(params.has("lab")){
   storage = book.persist();
   title();
 }
+openSharedHash();
 
 function rowAt(e) {
   const r = e.target.closest(".row");
@@ -1695,6 +1822,7 @@ function lineClick(e) {
     if (pending || playing || s.steps || s.error) reset();
     cursor = same ? -1 : i;
     render();
+    if(cursor>=0)visible(cursor);
     return;
   }
   const kind = arg;
@@ -1859,7 +1987,7 @@ document.addEventListener("keydown", (e) => {
     render();
   } else if (drag) return;
   else if (k === " ") {
-    if (e.target.closest("#memoryView button, #seek, #annotate, .noteAdd, .rowComment, #solutions")) return;
+    if (e.target.closest("#memoryView button, #seek, #annotate, #exchange, .noteAdd, .rowComment, #solutions")) return;
     e.preventDefault();
     if (!e.repeat) play();
   } else if (k === "f10") {
