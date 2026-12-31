@@ -11,7 +11,7 @@
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icon-180.png" />
     <link rel="icon" href="icon.svg" />
-    <link rel="stylesheet" href="ui.css?v=1.8.0" />
+    <link rel="stylesheet" href="ui.css?v=1.9.0" />
   </head>
   <body>
     <div id="title">
@@ -27,7 +27,7 @@
         </div>
       </div>
       <div id="utilities">
-        <small>v1.8.0</small>
+        <small>v1.9.0</small>
         <button id="install">Install</button>
         <button id="update">Update</button>
         <button data-sound aria-label="Sound"></button>
@@ -44,7 +44,7 @@
             title="Mission map"
           ></button>
           <div class="grow">
-            <small id="where"></small>
+            <div class="wingKicker"><span id="wingMark" aria-hidden="true" hidden></span><small id="where"></small></div>
             <h1></h1>
           </div>
           <button id="hint" title="Hint" aria-label="Hint"></button>
@@ -100,6 +100,10 @@
           <div id="labCanvas">
           <div id="stage">
             <img src="lab.webp" alt="Milo’s laboratory" draggable="false" />
+            <div id="wingLight" aria-hidden="true"></div>
+            <div id="wingPlaque" aria-hidden="true" hidden></div>
+            <canvas id="wingMonitor" width="160" height="96" aria-hidden="true" hidden></canvas>
+            <div id="wingInstrument" aria-hidden="true" hidden></div>
             <svg viewBox="0 0 1448 1086" id="world">
               <defs>
                 <linearGradient id="fur" x2=".25" y2="1">
@@ -363,6 +367,6 @@
       <article></article>
     </dialog>
     <button id="reloadUpdate" hidden>Reload to update</button>
-    <script type="module" src="game.js?v=1.8.0"></script>
+    <script type="module" src="game.js?v=1.9.0"></script>
   </body>
 </html>

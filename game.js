@@ -1,17 +1,18 @@
-import { encodeProgram, parseProgram, importCapacity, addImportedSolution, importedExperiment } from "./exchange.js?v=1.8.0";
-import { setupExport, setupImport, setupPreview } from "./exchange-ui.js?v=1.8.0";
-import { setupComparison } from "./compare-ui.js?v=1.8.0";
-import { snapshotProgram } from "./compare.js?v=1.8.0";
-import { ALIAS_LIMIT, COMMENT_LIMIT, cleanAliases, withComment, namedOperand, hasRow, sameExecution } from "./annotations.js?v=1.8.0";
-import { MAX_SOLUTIONS, MAX_NAME, ensureSolutions, activeSolution, solutionGrid, solutionRows, solutionSize, saveDraft, recordResult, selectSolution, createSolution, duplicateSolution, renameSolution, deleteSolution, restoreBest } from "./solutions.js?v=1.8.0";
-import { labLevel, labStorage } from "./sandbox.js?v=1.8.0";
-import { setupLab } from "./lab-ui.js?v=1.8.0";
-import { inspectSuite, reviewOrder, reviewCase, starCount, campaignOverview, matchesMission } from "./review.js?v=1.8.0";
-import { Trace, memoryView, watchHit, BreakpointGate } from "./trace.js?v=1.8.0";
-import { cycleDiagram, routeDiagram } from "./cycles.js?v=1.8.0";
-import { targets } from "./targets.js?v=1.8.0";
-import { grid, erase, put, size, gaps, closeGaps, remapBreakpoints } from "./slots.js?v=1.8.0";
-import { levels, wings, readTree, available, missingWings, wingLevels, missionOrder, nextMission } from "./levels.js?v=1.8.0";
+import { applyRoomTheme,roomTheme,styleText,emblem } from "./themes.js?v=1.9.0";
+import { encodeProgram, parseProgram, importCapacity, addImportedSolution, importedExperiment } from "./exchange.js?v=1.9.0";
+import { setupExport, setupImport, setupPreview } from "./exchange-ui.js?v=1.9.0";
+import { setupComparison } from "./compare-ui.js?v=1.9.0";
+import { snapshotProgram } from "./compare.js?v=1.9.0";
+import { ALIAS_LIMIT, COMMENT_LIMIT, cleanAliases, withComment, namedOperand, hasRow, sameExecution } from "./annotations.js?v=1.9.0";
+import { MAX_SOLUTIONS, MAX_NAME, ensureSolutions, activeSolution, solutionGrid, solutionRows, solutionSize, saveDraft, recordResult, selectSolution, createSolution, duplicateSolution, renameSolution, deleteSolution, restoreBest } from "./solutions.js?v=1.9.0";
+import { labLevel, labStorage } from "./sandbox.js?v=1.9.0";
+import { setupLab } from "./lab-ui.js?v=1.9.0";
+import { inspectSuite, reviewOrder, reviewCase, starCount, campaignOverview, matchesMission } from "./review.js?v=1.9.0";
+import { Trace, memoryView, watchHit, BreakpointGate } from "./trace.js?v=1.9.0";
+import { cycleDiagram, routeDiagram } from "./cycles.js?v=1.9.0";
+import { targets } from "./targets.js?v=1.9.0";
+import { grid, erase, put, size, gaps, closeGaps, remapBreakpoints } from "./slots.js?v=1.9.0";
+import { levels, wings, readTree, available, missingWings, wingLevels, missionOrder, nextMission } from "./levels.js?v=1.9.0";
 import {
   start,
   step,
@@ -19,16 +20,16 @@ import {
   branches,
   usesOperand,
   writable,
-} from "./engine.js?v=1.8.0";
-import { icon, help } from "./icons.js?v=1.8.0";
-import { display, travel } from "./scene.js?v=1.8.0";
+} from "./engine.js?v=1.9.0";
+import { icon, help } from "./icons.js?v=1.9.0";
+import { display, travel } from "./scene.js?v=1.9.0";
 const $ = (id) => document.getElementById(id);
 const dialog = document.querySelector("dialog"),
   article = document.querySelector("article");
 const pad = (n) => String(n).padStart(2, "0");
-import { campaigns, fresh, imported, exported, resume, resumePlan, recoverDamaged } from "./saves.js?v=1.8.0";
-import { themeFor } from "./soundtrack.js?v=1.8.0";
-import { soundButtons, cue, notice, musicScene, updateGuard } from "./app.js?v=1.8.0";
+import { campaigns, fresh, imported, exported, resume, resumePlan, recoverDamaged } from "./saves.js?v=1.9.0";
+import { themeFor } from "./soundtrack.js?v=1.9.0";
+import { soundButtons, cue, notice, musicScene, updateGuard } from "./app.js?v=1.9.0";
 const params = new URLSearchParams(location.search);
 const practice = params.has("practice");
 const guest = practice || params.has("guest");
@@ -93,6 +94,7 @@ function openLevel(i) {
   watched.clear();
   l = levels[i];
   musicScene(themeFor(wings[l.wing]));
+  applyRoomTheme(wings[l.wing]);
   data.at = i;
   data.afterWin = false;
   aliases={...(activeSolution(ensureSolutions(data,l)).aliases??{})};
@@ -157,6 +159,7 @@ function labView({keepEditor=false}={}) {
   $("labCanvas").prepend($("stage"));
   $("title").hidden=true; $("game").hidden=false;
   setLabMode(true);
+  applyRoomTheme("free");
   $("where").textContent=temporaryLab?"TEMPORARY LAB":"FREE LAB";
   $("game").querySelector("h1").textContent="Experiment";
   $("blocks").innerHTML=l.ops.map(op=>block({op},true)).join("");
@@ -1284,7 +1287,7 @@ function map() {
   const overview = campaignOverview(data.solved);
   const tracks = wings
     .map((name,k) => {
-      const group = wingLevels[k], first = group[0];
+      const group = wingLevels[k], first = group[0], theme=roomTheme(name);
       const shown = group.filter(x=>matchesMission(x,data.solved,mapFilter));
       if (!shown.length) return "";
       const missing = missingWings(k,data.solved);
@@ -1296,8 +1299,8 @@ function map() {
         return `<button data-level="${x.i}" aria-label="${pad(x.number)} ${x.name}" title="${x.name}${revised?" · Revised mission, replay recommended":""}" class="${done?"cleared":active?"ready":""} ${l===x?"here":""}" ${active?"":"disabled"}>
           <span class="address">${pad(x.number)}${done?'<strong class="stars">'+stars(x.i)+"</strong>":""}</span><span class="missionName">${x.name}</span></button>`;
       }).join("");
-      return `<section class="wing ${locked?"locked":""} ${here?"current":""}"><div class="wingName"><span>${name}</span>
-        <small>${locked?pad(first.number)+" – "+pad(first.number+5):complete+" / 6 · ★ "+wingStars+"/18"}</small></div>
+      return `<section class="wing themedWing ${locked?"locked":""} ${here?"current":""}" data-wing-theme="${theme.id}" style="${styleText(theme)}"><div class="wingName"><span class="wingBadge ${theme.sprite>=0?"apparatus":"emblem"}" aria-hidden="true">${theme.sprite<0?emblem(theme):""}</span><div class="wingLabel"><span>${name}</span>
+        <small>${locked?pad(first.number)+" – "+pad(first.number+5):complete+" / 6 · ★ "+wingStars+"/18"}</small></div></div>
         <div>${missing.length&&!group.every(x=>data.solved[x.i])?'<div class="gate">'+icon("lock")+" Finish "+missing.join(" + ")+"</div>":""}
         ${locked?"":'<div class="track '+(mapFilter==="all"?"":"filtered")+'">'+dots+"</div>"}</div></section>`;
     }).join("");
@@ -1485,6 +1488,7 @@ function title() {
   $("game").hidden = true;
   $("title").hidden = false;
   $("hero").append($("stage"));
+  applyRoomTheme("title");
   display({place:"home", ram:{}, hand:1, read:0}, [0], true);
   $("milo").setAttribute("transform", "translate(721 740) scale(1.48)");
   const recent = book.slots[book.last];

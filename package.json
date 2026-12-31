@@ -1,10 +1,10 @@
 {
   "name": "loopshift",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "type": "module",
   "private": true,
   "scripts": {
-    "test": "node test.js && node sandbox-test.js && node solutions-test.js && node annotations-test.js && node symbolic-test.js && node compare-test.js && node exchange-test.js && node pwa-test.js && node soundtrack-test.js",
+    "test": "node test.js && node sandbox-test.js && node solutions-test.js && node annotations-test.js && node symbolic-test.js && node compare-test.js && node exchange-test.js && node theme-test.js && node pwa-test.js && node soundtrack-test.js",
     "build": "tsc engine.ts --target es2022 --module es2022 --strict --skipLibCheck"
   },
   "devDependencies": {

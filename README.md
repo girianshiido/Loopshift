@@ -20,6 +20,14 @@ Complete all six missions of each prerequisite wing. One star per mission is eno
 | Logic + Indexed memory | Strings |
 | Strings | Finite automata |
 
+## Version 1.9.0 — Laboratory wings
+
+All 17 campaign wings have a distinct visual identity: themed ambient lighting, an emblem in the room and mission header, a subtle cabinet/rack finish, and a small animated display on the existing laboratory monitor. The 16 specialist rooms add original AI-generated scientific apparatus (a mechanical adding machine, relays, a sample sorter, clockwork, modular wheel, memory arrays, trays, gears, optical search instrument, carousel, dynamic-programming board, linked nodes, letterpress and automaton). Orientation keeps the original cozy laboratory. Free lab and title retain their neutral look.
+
+The mission map displays the corresponding miniature apparatus and colour for each wing, including locked wings, without changing access conditions. Instruction colours, IN/OUT labels, samples, read/write/watchpoint indicators, success/failure and star colours do not depend on the wing. Geometry and animation paths are unchanged. Apparatus is decorative, behind all interactive scene elements; it never creates an extra table or modifies the VM. Monitor animations respect reduced motion and skip drawing when hidden.
+
+The transparent atlas is a single 1024 × 1024 WebP in the offline shell. There are no additional network services or visual assets loaded on mission changes.
+
 ## Version 1.8.0 — Program exchange
 
 Use the share icon in the editor (or Solutions → Share / import) to export any solution, the current experiment or its pinned baseline. Copy a share link, use the device's share sheet where supported, download a `.loopshift.json` file, or copy a numbered, human-readable listing. Links embed the program in the URL fragment; there is no server-side upload. A long program or experiment may exceed the 12,000-character URL limit; use the file instead.

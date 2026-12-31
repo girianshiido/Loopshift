@@ -2465,3 +2465,114 @@ dialog.exchangeDialog { width:min(94vw,600px); padding:1.15rem; overflow:auto; }
 @container(max-width:290px) { #editor header #size { font-size:.73rem; padding-inline:.2em; } #exchange svg { width:.95em;height:.95em; } }
 @media(max-height:480px) and (orientation:landscape) { #choices #importProgram { min-height:1.6rem; padding:.15em; } }
 @media(max-width:420px) { dialog.exchangeDialog { padding:.85rem; } .exchangeActions button { font-size:.85rem; } }
+
+/* Each wing is lit and furnished differently, with identical simulation
+   geometry. Decorative nodes are behind the world and never hit targets. */
+#stage {
+  --wing-accent:#75e5c4;
+  --wing-light:#f6c982;
+  --wing-metal:#365450;
+  --wing-floor-hue:0deg;
+  --wing-saturation:1;
+  --wing-brightness:1;
+  isolation:isolate;
+}
+#stage>img {
+  filter:hue-rotate(var(--wing-floor-hue)) saturate(var(--wing-saturation)) brightness(var(--wing-brightness));
+}
+#stage[data-wing-theme="title"]>img { filter:none; }
+#wingLight,#wingPlaque,#wingMonitor,#wingInstrument {
+  position:absolute; pointer-events:none; user-select:none;
+}
+#stage>[hidden], #wingMark[hidden] { display:none !important; }
+#wingLight {
+  inset:0;
+  background:radial-gradient(ellipse at 70% 27%, color-mix(in srgb,var(--wing-light) 30%,transparent), transparent 49%),
+             radial-gradient(ellipse at 35% 54%,color-mix(in srgb,var(--wing-light) 16%,transparent),transparent 53%);
+  mask-image:radial-gradient(ellipse 75% 75%,black 55%,transparent 100%);
+  mix-blend-mode:soft-light;
+}
+#wingLight::before {
+  /* Coloured spill on the floor, clipped to the original isometric room. */
+  content:"";position:absolute;inset:0;
+  clip-path:polygon(3.2% 60.1%,24.8% 48.5%,44.5% 42.4%,50% 42.1%,55.5% 42.4%,75.1% 48.5%,96.8% 60.1%,50% 94%);
+  background:linear-gradient(145deg,color-mix(in srgb,var(--wing-light) 55%,transparent),color-mix(in srgb,var(--wing-light) 22%,transparent));
+}
+#stage:is([data-wing-theme="title"],[data-wing-theme="free"],[data-wing-theme="orientation"]) #wingLight { display:none; }
+#wingPlaque {
+  left:14.2%; top:17.2%; width:7.6%; height:7.2%;
+  display:grid;place-items:center;
+  transform:skewY(-20deg);
+  border-radius:11%;border:2px solid #6f5637;
+  background:linear-gradient(145deg,#294b4e,#142d37);
+  box-shadow:inset 0 0 0 1px #e4be7e89,2px 3px 4px #302b2680;
+  color:var(--wing-accent);
+}
+#wingPlaque svg { width:68%;height:68%; }
+#wingMonitor {
+  left:59.6%;top:24.9%;width:4.85%;height:4.25%;
+  border-radius:13%;transform:skewY(11deg);
+  transform-origin:top left;
+  box-shadow:0 0 3px color-mix(in srgb,var(--wing-accent) 48%,transparent);
+  background:#102936;
+}
+/* Atlas contains sixteen transparent objects, indexed in a 4×4 grid. */
+#wingInstrument {
+  width:18%;aspect-ratio:1;top:32.7%;left:62.6%;
+}
+#wingInstrument[data-side="left"] { left:22%; }
+#wingInstrument::before {
+  content:"";position:absolute;left:9%;bottom:3.3%;width:82%;height:15%;
+  background:radial-gradient(ellipse,#61402281,transparent 71%);
+}
+#wingInstrument::after,.wingBadge.apparatus::after {
+  content:"";position:absolute;inset:0;
+  background-image:url("wing-apparatus.webp");
+  background-position:var(--wing-sprite-x) var(--wing-sprite-y);
+  background-size:400% 400%;background-repeat:no-repeat;
+}
+#stage:not(:is([data-wing-theme="title"],[data-wing-theme="free"],[data-wing-theme="orientation"])) #world .stationBase { fill:var(--wing-metal); }
+#world .glow { opacity:.52; }
+#stage[data-wing-theme="title"] #world .glow { opacity:1; }
+#game {
+  --wing-accent:#75e5c4;
+  --wing-light:#f6c982;
+}
+#game:not(.freeLab) #labCanvas {
+  background:radial-gradient(ellipse at 50% 49%,color-mix(in srgb,var(--wing-light) 8%,transparent),transparent 71%);
+}
+.wingKicker { display:flex;gap:.45em; align-items:center; min-width:0; }
+#wingMark { color:var(--wing-accent);flex:none;width:1em;height:1em;display:inline-grid;place-items:center; }
+#wingMark svg { width:100%;height:100%; }
+#game:not(.freeLab) #where { color:var(--wing-accent); }
+#game:not(.freeLab) #map { color:var(--wing-accent);border-color:color-mix(in srgb,var(--wing-accent) 33%,var(--line)); }
+#game:not(.freeLab) #editor { border-color:color-mix(in srgb,var(--wing-accent) 22%,var(--line)); }
+#game:not(.freeLab) #editor header { box-shadow:inset 0 2px 0 color-mix(in srgb,var(--wing-accent) 42%,transparent); }
+.themedWing { --wing-accent:#75e5c4; }
+.themedWing .wingName {
+  display:flex;flex-direction:row;align-items:center; gap:.43em;min-width:0;
+}
+.wingBadge {
+  position:relative; flex:none;width:2.1em;height:2.1em;
+  display:grid;place-items:center; border-radius:9px;
+  color:var(--wing-accent);
+  background:color-mix(in srgb,var(--wing-accent) 12%,#112b3d);
+  border:1px solid color-mix(in srgb,var(--wing-accent) 43%,#36576b);
+}
+.wingBadge.apparatus::after { inset:2px; }
+.wingBadge.emblem svg { width:67%;height:67%; }
+.wingLabel { display:flex;flex-direction:column;gap:.2em;min-width:0; }
+.wingLabel>span { line-height:1.16;overflow-wrap:anywhere; }
+.themedWing:not(.locked) .wingLabel>span { color:var(--wing-accent); }
+.themedWing .track { background:linear-gradient(color-mix(in srgb,var(--wing-accent) 28%,#325569),color-mix(in srgb,var(--wing-accent) 28%,#325569)) center/92% 2px no-repeat; }
+.themedWing .track button.ready:not(.here) { border-color:color-mix(in srgb,var(--wing-accent) 52%,#568ebc); }
+.themedWing .wingBadge:has(+.wingLabel) { align-self:center; }
+.themedWing.locked .wingBadge { opacity:.72; }
+.themedWing.current .wingBadge { box-shadow:0 0 0 1px var(--wing-accent); }
+@media(max-width:800px) { .wingBadge { width:1.75em;height:1.75em;border-radius:7px; } .themedWing .wingName { gap:.33em; } }
+@media(max-width:510px) {
+  .themedWing:not(.locked) .wingLabel { flex-direction:row;align-items:center;gap:.6em;flex-wrap:wrap; }
+  .themedWing.locked .wingName { min-width:0;max-width:57%; }
+  .themedWing.locked .gate { min-width:0; }
+  .wingKicker { gap:.25em; }
+}

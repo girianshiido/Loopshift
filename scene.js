@@ -1,4 +1,4 @@
-import { rackGeometry } from "./rack.js?v=1.8.0";
+import { rackGeometry } from "./rack.js?v=1.9.0";
 const el = (id) => document.getElementById(id);
 const labels = { in: "IN", out: "OUT" };
 const positions = { home: [721, 655], in: [350, 625], out: [1098, 625] };
@@ -34,7 +34,7 @@ function dispenser(x, values) {
   const layers = Math.min(4, values.length);
   return `<g transform="translate(${x} 856)" data-table="stack" class="dispenser" aria-label="Sample stack">
     <ellipse rx="101" ry="37" cy="27" fill="#7b4d27" opacity=".28"/>
-    <rect x="-89" y="-89" width="178" height="130" rx="26" fill="#22656e" stroke="#243842" stroke-width="6"/>
+    <rect class="stationBase" x="-89" y="-89" width="178" height="130" rx="26" fill="#22656e" stroke="#243842" stroke-width="6"/>
     <rect x="-99" y="-100" width="198" height="68" rx="26" fill="#76d9d9" stroke="#27494f" stroke-width="6"/>
     <rect x="-77" y="-89" width="154" height="45" rx="19" fill="#193540"/>
     ${Array.from({ length: layers }, (_, i) => `<rect x="-52" y="${-61 - i * 9}" width="104" height="11" rx="4" fill="#ffd478" stroke="#89502e" stroke-width="3"/>`).join("")}
@@ -48,7 +48,7 @@ function bench(x, key, v) {
   positions[key] = [x, 638];
   return `<g transform="translate(${x} 856)" data-table="${key}" role="button" aria-label="Table ${key}">
  <ellipse rx="101" ry="37" cy="27" fill="#7b4d27" opacity=".28"/>
- <rect x="-89" y="-58" width="178" height="98" rx="24" fill="#365450" stroke="#253837" stroke-width="6"/>
+ <rect class="stationBase" x="-89" y="-58" width="178" height="98" rx="24" fill="#365450" stroke="#253837" stroke-width="6"/>
  <rect x="-99" y="-95" width="198" height="74" rx="32" fill="#e1a15b" stroke="#624633" stroke-width="6"/>
  <rect class="surface" x="-99" y="-105" width="198" height="67" rx="30" fill="#ffe5ab" stroke="#705038" stroke-width="5"/>
  <text class="benchAddress" y="-8" text-anchor="middle" fill="#b9e6d9" font-size="24"></text><text class="benchName" y="29" text-anchor="middle" fill="#fff4cc" font-size="58">${key}</text><g class="sample">${chip(v, 0, -118)}</g></g>`;
@@ -61,7 +61,7 @@ function rack(ram) {
     storageScale["@" + i] = scale;
     return `<g transform="translate(${x} ${y})" class="cell" data-watch="${i}" data-table="@${i}" role="button" tabindex="0" aria-pressed="false" aria-label="Cell ${i}">
       <ellipse cy="18" rx="${pitch * 0.55}" ry="25" fill="#613013" opacity=".23"/>
-      <rect x="${-w / 2}" y="-66" width="${w}" height="99" rx="14" fill="#244945" stroke="#1b3437" stroke-width="5"/>
+      <rect class="stationBase" x="${-w / 2}" y="-66" width="${w}" height="99" rx="14" fill="#244945" stroke="#1b3437" stroke-width="5"/>
       <rect class="surface" x="${-w / 2}" y="-84" width="${w}" height="49" rx="12" fill="#d2a460" stroke="#705038" stroke-width="5"/>
       <ellipse cy="-58" rx="${w * 0.39}" ry="12" fill="#765331"/>
       <text class="index" y="16" text-anchor="middle" fill="#beffe7" font-size="${label}">${i}</text>
