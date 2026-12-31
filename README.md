@@ -1,6 +1,6 @@
 # Loopshift
 
-[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v1.3.0
+[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v1.4.0
 
 A programming puzzle game starring Milo, the last scientist on shift. Build a program by dragging blocks into the editor. Tap a table or line to bind a reference. Run the program, step through it in either direction or use the lightning bolt to check all batches instantly.
 
@@ -17,6 +17,21 @@ Complete all six missions of each prerequisite wing. One star per mission is eno
 | Sequences + Stacks | Procedures |
 | Sequences + Array sorting | Dynamic programming |
 | Array sorting + Search | Permutations, Linked structures |
+
+## Version 1.4.0 — Multiple solutions
+
+Use the numbered solution switcher in the program header of any campaign
+mission. Each mission supports six named solution slots. New creates an empty
+program; Duplicate current copies the selected program and its last test result.
+Switch, rename or delete a slot without editing the other programs. A full test
+suite records the passed cases, block count and total steps for that exact
+program; editing it invalidates stale results. Optimization records and stars
+are shared across slots and never decrease when a slot is deleted. Open
+shortest/fastest from the optimization panel selects a saved matching program
+or opens a new slot without overwriting the current one. Revision-2 saves are
+migrated without changing any unlocks or scores; distinct saved record programs
+are added as slots on the first visit to a mission. Campaign JSON backups
+include all slots. The free lab remains independent.
 
 ## Version 1.3.0 — free laboratory
 

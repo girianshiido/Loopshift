@@ -1,4 +1,4 @@
-import { rackGeometry } from "./rack.js?v=1.3.0";
+import { rackGeometry } from "./rack.js?v=1.4.0";
 const el = (id) => document.getElementById(id);
 const labels = { in: "IN", out: "OUT" };
 const positions = { home: [721, 655], in: [350, 625], out: [1098, 625] };

@@ -1,11 +1,12 @@
-import { labLevel, labStorage } from "./sandbox.js?v=1.3.0";
-import { setupLab } from "./lab-ui.js?v=1.3.0";
-import { inspectSuite, reviewOrder, reviewCase, starCount, campaignOverview, matchesMission } from "./review.js?v=1.3.0";
-import { Trace, memoryView, watchHit, BreakpointGate } from "./trace.js?v=1.3.0";
-import { cycleDiagram, routeDiagram } from "./cycles.js?v=1.3.0";
-import { targets } from "./targets.js?v=1.3.0";
-import { grid, erase, put, size, gaps, closeGaps, remapBreakpoints } from "./slots.js?v=1.3.0";
-import { levels, wings, readTree, available, missingWings, wingLevels, missionOrder, nextMission } from "./levels.js?v=1.3.0";
+import { MAX_SOLUTIONS, MAX_NAME, ensureSolutions, activeSolution, solutionGrid, solutionSize, saveDraft, recordResult, selectSolution, createSolution, duplicateSolution, renameSolution, deleteSolution, restoreBest } from "./solutions.js?v=1.4.0";
+import { labLevel, labStorage } from "./sandbox.js?v=1.4.0";
+import { setupLab } from "./lab-ui.js?v=1.4.0";
+import { inspectSuite, reviewOrder, reviewCase, starCount, campaignOverview, matchesMission } from "./review.js?v=1.4.0";
+import { Trace, memoryView, watchHit, BreakpointGate } from "./trace.js?v=1.4.0";
+import { cycleDiagram, routeDiagram } from "./cycles.js?v=1.4.0";
+import { targets } from "./targets.js?v=1.4.0";
+import { grid, erase, put, size, gaps, closeGaps, remapBreakpoints } from "./slots.js?v=1.4.0";
+import { levels, wings, readTree, available, missingWings, wingLevels, missionOrder, nextMission } from "./levels.js?v=1.4.0";
 import {
   start,
   step,
@@ -13,16 +14,16 @@ import {
   branches,
   memory,
   writable,
-} from "./engine.js?v=1.3.0";
-import { icon, help } from "./icons.js?v=1.3.0";
-import { display, travel } from "./scene.js?v=1.3.0";
+} from "./engine.js?v=1.4.0";
+import { icon, help } from "./icons.js?v=1.4.0";
+import { display, travel } from "./scene.js?v=1.4.0";
 const $ = (id) => document.getElementById(id);
 const dialog = document.querySelector("dialog"),
   article = document.querySelector("article");
 const pad = (n) => String(n).padStart(2, "0");
-import { campaigns, fresh, imported, exported, resume, resumePlan, recoverDamaged } from "./saves.js?v=1.3.0";
-import { themeFor } from "./soundtrack.js?v=1.3.0";
-import { soundButtons, cue, notice, musicScene, updateGuard } from "./app.js?v=1.3.0";
+import { campaigns, fresh, imported, exported, resume, resumePlan, recoverDamaged } from "./saves.js?v=1.4.0";
+import { themeFor } from "./soundtrack.js?v=1.4.0";
+import { soundButtons, cue, notice, musicScene, updateGuard } from "./app.js?v=1.4.0";
 const params = new URLSearchParams(location.search);
 const practice = params.has("practice");
 const guest = practice || params.has("guest");
@@ -63,7 +64,7 @@ function save() {
     if(prior!==labSaved) update();
     return;
   }
-  data.programs[l.i] = code;
+  saveDraft(data,l,code);
   if (!guest) {
     const prior = storage;
     storage = book.persist();
@@ -84,7 +85,8 @@ function openLevel(i) {
   musicScene(themeFor(wings[l.wing]));
   data.at = i;
   data.afterWin = false;
-  code = grid(data.programs[i] || [], l.limit);
+  ensureSolutions(data,l);
+  code = solutionGrid(data,l);
   history = [];
   future = [];
   hover = -1;
@@ -111,6 +113,8 @@ function openLevel(i) {
 }
 function setLabMode(active) {
   $("game").classList.toggle("freeLab",active);
+  $("solutions").hidden=active;
+  $("programLabel").hidden=!active;
   $("map").innerHTML=icon(active?"home":"map");
   $("map").title=active?"Title":"Mission map";
   $("map").setAttribute("aria-label",$("map").title);
@@ -218,6 +222,7 @@ function block(c, palette = false) {
   return `<button class="block" data-op="${op}" style="--tint:${color}" title="${help[op]}">${icon(op)}${op}${args}</button>`;
 }
 function render() {
+  renderSolutionLabel();
   $("size").textContent = size(code) + " / " + l.limit;
   $("undo").disabled = !history.length;
   $("redo").disabled = !future.length;
@@ -730,25 +735,27 @@ function scores() {
   const best = saved?.legacy ? undefined : saved;
   const [lines, steps] = targets[l.i];
   const checked = currentReport();
+  const active = activeSolution(ensureSolutions(data,l));
   popup(`<small>Optimization · ${pad(l.number)}</small><h2>${l.name} <strong class="stars">${stars(l.i)}</strong></h2>
  <p>${saved?.legacy ? "Cleared in an earlier version. Replay to earn the updated optimization stars. Your previous program is preserved in the exported save." : "One star for solving the mission. Earn the other two independently, even with different programs."}</p>
  <table><thead><tr><th></th><th>Goal</th><th>Best</th><th>Current</th></tr></thead><tbody>
  <tr><th>Blocks</th><td>≤ ${lines}</td><td>${best?.size ?? "—"}</td><td>${size(code)}</td></tr>
- <tr><th>Steps</th><td>≤ ${steps}</td><td>${best?.steps ?? "—"}</td><td>${checked?.allPass ? checked.steps : "—"}</td></tr></tbody></table>
- <p>Steps count all ${l.tests.length} tests. Blank lines cost nothing.</p>${checked ? '<button id="reviewScores" class="restore">Test report</button>' : ""}
+ <tr><th>Steps</th><td>≤ ${steps}</td><td>${best?.steps ?? "—"}</td><td>${checked?.allPass ? checked.steps : active.result?.passed===l.tests.length ? active.result.steps ?? "—" : "—"}</td></tr></tbody></table>
+ <p>Steps count all ${l.tests.length} tests. Blank lines cost nothing.</p><button id="manageSolutions" class="restore">Solutions</button> ${checked ? '<button id="reviewScores" class="restore">Test report</button>' : ""}
  ${["shortest", "fastest"]
    .filter((k) => best?.[k])
    .map(
      (k) =>
-       '<button class="restore" data-best="' + k + '">Load ' + k + "</button>",
+       '<button class="restore" data-best="' + k + '">Open ' + k + "</button>",
    )
    .join("")}`);
+  $("manageSolutions").onclick=solutions;
   if ($("reviewScores")) $("reviewScores").onclick = testBrowser;
   article.querySelectorAll("[data-best]").forEach(
     (b) =>
       (b.onclick = () => {
-        dialog.close();
-        edit(grid(best[b.dataset.best], l.limit));
+        if (restoreBest(data,l,b.dataset.best)) switchEditor();
+        else solutions("All solution slots are occupied. Free one to restore this record.");
       }),
   );
 }
@@ -812,8 +819,10 @@ async function conclude() {
       update();
       return;
     }
+    recordResult(data,l,code,report);
     if (!report.allPass) {
       msg = "";
+      save();
       update();
       return;
     }
@@ -940,7 +949,7 @@ function instant() {
 function popup(html, atlas = false) {
   cancelCheck();
   pause();
-  dialog.classList.remove("reviewDialog","labSetupDialog");
+  dialog.classList.remove("reviewDialog","labSetupDialog","solutionsDialog");
   if (!onTitle) update();
   dialog.classList.toggle("atlas", atlas);
   article.innerHTML = html;
@@ -949,6 +958,80 @@ function popup(html, atlas = false) {
 }
 const fmt = n => Number(n).toLocaleString("en");
 const escapeText = value => String(value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+function renderSolutionLabel() {
+  if(freeLab || !l) return;
+  const book=ensureSolutions(data,l), entry=activeSolution(book);
+  const number=book.entries.indexOf(entry)+1;
+  const button=$("solutions");
+  button.innerHTML=icon("solutions")+'<span class="solutionNumber">'+number+'/'+book.entries.length+'</span><span class="solutionName">'+escapeText(entry.name)+'</span>';
+  button.title="Solutions · "+entry.name+" ("+number+" / "+book.entries.length+")";
+  button.setAttribute("aria-label",button.title);
+}
+function switchEditor() {
+  dialog.close();
+  cancelCheck();
+  pause();
+  code=solutionGrid(data,l);
+  data.afterWin=false;
+  history=[];future=[];hover=-1;
+  report=null;heatmap=false;
+  breaks.clear();watched.clear();
+  $("scroll").scrollTop=0;
+  reset(l.tests[0]);
+  save();
+}
+function solutions(message="") {
+  if(onTitle || freeLab) return;
+  const book=ensureSolutions(data,l), full=book.entries.length>=MAX_SOLUTIONS;
+  const cards=book.entries.map(entry=>{
+    const active=entry.id===book.active, r=entry.result;
+    const passed=r?.passed===l.tests.length;
+    const status=r?(passed?"✓ Passed":r.passed+"/"+r.total+" passed"):"Draft";
+    const blocks=solutionSize(data,l,entry);
+    return '<div class="solutionRow '+(active?"chosen":"")+'">'+
+      '<button class="solutionOpen" data-open="'+entry.id+'" aria-pressed="'+active+'"><span class="solutionTitle">'+escapeText(entry.name)+'</span>'+
+      '<span class="solutionDetail"><span class="'+(passed?"success":r?"warn":"")+'">'+status+'</span><span>'+blocks+' blocks</span>'+
+      (r?.steps===undefined?"":"<span>"+fmt(r.steps)+" steps</span>")+'</span></button>'+
+      '<button data-rename="'+entry.id+'" aria-label="Rename '+escapeText(entry.name)+'" title="Rename">'+icon("edit")+'</button>'+
+      '<button data-delete="'+entry.id+'" aria-label="Delete '+escapeText(entry.name)+'" title="Delete" '+(book.entries.length===1?"disabled":"")+'>'+icon("trash")+'</button></div>';
+  }).join("");
+  popup('<small>Mission '+pad(l.number)+'</small><h2>Solutions <span class="solutionCapacity">'+book.entries.length+' / '+MAX_SOLUTIONS+'</span></h2>'+
+    '<div class="solutionList">'+cards+'</div><div class="solutionActions">'+
+    '<button id="newSolution" '+(full?"disabled":"")+'>'+icon("plus")+' New</button>'+
+    '<button id="duplicateSolution" '+(full?"disabled":"")+'>'+icon("duplicate")+' Duplicate current</button>'+
+    '</div><p class="solutionFoot" role="status">'+escapeText(message||(full?"All slots used. Delete one to create another.":"Mission stars and records are shared. Each program is saved separately."))+'</p>');
+  dialog.classList.add("solutionsDialog");
+  article.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{
+    if(selectSolution(data,l,+b.dataset.open)) switchEditor();
+    else dialog.close();
+  });
+  $("newSolution").onclick=()=>{if(createSolution(data,l))switchEditor();};
+  $("duplicateSolution").onclick=()=>{if(duplicateSolution(data,l))switchEditor();};
+  article.querySelectorAll("[data-rename]").forEach(b=>b.onclick=()=>{
+    const entry=book.entries.find(e=>e.id===+b.dataset.rename);
+    popup('<h2>Rename solution</h2><form id="solutionRename"><input aria-label="Solution name" required maxlength="'+MAX_NAME+'"><button class="primary">Save</button></form><button id="cancelSolution">Cancel</button>');
+    const input=article.querySelector("input");input.value=entry.name;input.select();
+    $("cancelSolution").onclick=()=>solutions();
+    $("solutionRename").onsubmit=e=>{
+      e.preventDefault();
+      if(renameSolution(data,l,entry.id,input.value)){renderSolutionLabel();save();solutions();}
+    };
+  });
+  article.querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>{
+    const entry=book.entries.find(e=>e.id===+b.dataset.delete);
+    popup('<h2>Delete solution?</h2><p>'+escapeText(entry.name)+' · '+solutionSize(data,l,entry)+' blocks. Mission records and stars will be kept.</p>'+
+      '<div class="confirm"><button id="cancelSolution">Cancel</button><button id="eraseSolution">Delete</button></div>');
+    $("cancelSolution").onclick=()=>solutions();
+    $("eraseSolution").onclick=()=>{
+      const active=book.active===entry.id;
+      if(!deleteSolution(data,l,entry.id))return;
+      if(active)switchEditor();
+      else{save();renderSolutionLabel();}
+      solutions();
+    };
+  });
+}
+$("solutions").onclick=()=>solutions();
 const sample = values => {
   if (!values?.length) return "∅";
   return values.slice(0,6).map(v=>escapeText(v ?? "·")).join(" ") +
@@ -1335,7 +1418,7 @@ function manage(message = "") {
           const file = input.files[0];
           if (!file) return;
           try {
-            if (file.size > 2000000) throw new Error();
+            if (file.size > 8000000) throw new Error();
             const copy = imported(await file.text(), i);
             if (book.slots[i] || !onTitle) return;
             if (book.damaged[i]) book.replaceDamaged(i,copy);

@@ -1,5 +1,6 @@
-import { levels, available, missionOrder, revisionIds, newGoalIds, wingLevels } from "./levels.js?v=1.3.0";
-import { run } from "./engine.js?v=1.3.0";
+import { levels, available, missionOrder, revisionIds, newGoalIds, wingLevels } from "./levels.js?v=1.4.0";
+import { MAX_SOLUTIONS, MAX_NAME } from "./solutions.js?v=1.4.0";
+import { run } from "./engine.js?v=1.4.0";
 
 const revised = new Set(revisionIds), newGoal = new Set(newGoalIds);
 // Validate archived code against the original mission, not a new palette/cap.
@@ -33,7 +34,7 @@ const previousRules = {
 const key = "loopshift-campaigns";
 const legacy = "loopshift-v1";
 export const fresh = (slot) => ({
-  revision: 2, archive: {}, at: 0, afterWin: false, speed: 1, programs: {}, solved: {}, name: "Milo " + (slot + 1),
+  revision: 3, archive: {}, solutions: {}, at: 0, afterWin: false, speed: 1, programs: {}, solved: {}, name: "Milo " + (slot + 1),
 });
 export function resumePlan(game) {
   const current = levels[game.at];
@@ -117,8 +118,8 @@ function recertify(record, l) {
 function clean(source, slot) {
   check(object(source) && object(source.programs) && object(source.solved));
   check(integer(source.at) && source.at < levels.length);
-  check(source.revision === undefined || source.revision === 2);
-  const old = source.revision !== 2;
+  check([undefined,2,3].includes(source.revision));
+  const old = source.revision === undefined;
   const game = fresh(slot);
   game.at = source.at;
   if (typeof source.name === "string" && source.name.trim())
@@ -151,6 +152,37 @@ function clean(source, slot) {
       game.archive[k] = archive;
     }
   }
+  if (source.revision === 3 && source.solutions !== undefined) {
+    check(object(source.solutions));
+    for (const [k,book] of Object.entries(source.solutions)) {
+      check(integer(+k) && String(+k) === k && levels[k] && Object.hasOwn(game.programs,k));
+      const l = levels[k];
+      check(object(book) && integer(book.active) && integer(book.next) &&
+        Array.isArray(book.entries) && book.entries.length >= 1 && book.entries.length <= MAX_SOLUTIONS);
+      const ids = new Set();
+      const entries = book.entries.map(entry => {
+        check(object(entry) && integer(entry.id) && entry.id > 0 && !ids.has(entry.id) &&
+          entry.id < book.next && typeof entry.name === "string" &&
+          entry.name.trim() === entry.name && entry.name.length > 0 && entry.name.length <= MAX_NAME);
+        ids.add(entry.id);
+        const result = entry.result;
+        const cleanEntry = {id:entry.id,name:entry.name};
+        if(entry.id === book.active) check(entry.rows === undefined);
+        else cleanEntry.rows=program(entry.rows,l);
+        if(result !== undefined) {
+          check(object(result) && result.total===l.tests.length && integer(result.passed) && result.passed<=result.total);
+          cleanEntry.result={passed:result.passed,total:result.total};
+          for(const field of ["steps","reads","writes"]) if(result[field] !== undefined) {
+            check(integer(result[field]));
+            cleanEntry.result[field]=result[field];
+          }
+        }
+        return cleanEntry;
+      });
+      check(ids.has(book.active));
+      game.solutions[k]={active:book.active,next:book.next,entries};
+    }
+  }
   const best = game.solved[game.at], draft = game.programs[game.at];
   // 1.1.0 did not store the completion flag; infer it only from a matching
   // certified draft. Do not treat inherited clearances as fresh wins.
@@ -168,9 +200,9 @@ export const exported = game => JSON.stringify({format:"loopshift-1", game});
 
 // A broken record must not prevent the remaining campaigns from loading.
 export function recoverDamaged(raw, slot) {
-  if (!object(raw) || ![undefined,2].includes(raw.revision)) return null;
+  if (!object(raw) || ![undefined,2,3].includes(raw.revision)) return null;
   const base = {...raw, at:integer(raw.at) && raw.at < levels.length ? raw.at : 0,
-    programs:{}, solved:{}, archive:{}, afterWin:false};
+    programs:{}, solved:{}, archive:{}, solutions:{}, afterWin:false};
   const game = clean(base,slot);
   let kept = 0, lost = 0;
   for (const field of ["programs","solved","archive"]) {
@@ -182,6 +214,17 @@ export function recoverDamaged(raw, slot) {
         Object.assign(game.solved,part.solved);
         for (const [id,entry] of Object.entries(part.archive))
           Object.assign(game.archive[id] ??= {},entry);
+        kept++;
+      } catch { lost++; }
+    }
+  }
+  if(raw.revision===3 && raw.solutions!==undefined) {
+    if(!object(raw.solutions)) lost++;
+    else for(const [k,value] of Object.entries(raw.solutions)) {
+      try {
+        check(Object.hasOwn(game.programs,k));
+        const part=clean({...base,programs:{[k]:game.programs[k]},solutions:{[k]:value}},slot);
+        Object.assign(game.solutions,part.solutions);
         kept++;
       } catch { lost++; }
     }

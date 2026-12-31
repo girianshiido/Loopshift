@@ -1,4 +1,6 @@
 const icons = {
+  solutions: "M5 6h12v13H5z M8 3h12v13 M8 10h6 M8 14h6",
+  duplicate: "M8 8h13v13H8z M16 8V3H3v13h5",
   volume: "M3 9h4l5-5v16l-5-5H3z M16 8q4 4 0 8 M19 5q6 7 0 14",
   mute: "M3 9h4l5-5v16l-5-5H3z M16 9l6 6m0-6-6 6",
   install: "M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5",
