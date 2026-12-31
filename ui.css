@@ -1903,3 +1903,13 @@ dialog.atlas {
   #utilities { gap: .2em; }
   #utilities small { margin-right: .3em; }
 }
+
+
+/* Scroll the memory inspector rather than overlap adjacent values. */
+#memoryView .rackScroll { width:100%; min-width:0; max-width:100%; overflow-x:auto; overscroll-behavior-x:contain; }
+#memoryView .rackScroll table { margin-inline:auto; font-size:clamp(12px, min(3.9cqw, 9.5cqh), 1.55rem); }
+#memoryView .rackScroll td { white-space:nowrap; }
+#reloadUpdate { position:fixed; z-index:20; top:calc(.35rem + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); background:var(--gold); color:var(--bg); padding:.45em .85em; font-weight:700; border-radius:10px; }
+body:has(#title:not([hidden])) #reloadUpdate { display:none; }
+.slot .damaged { color:var(--gold); flex:1; padding-inline:.5em; font-size:.85em; }
+.slot:has(.damaged) { flex-wrap:wrap; }

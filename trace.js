@@ -39,11 +39,11 @@ export function memoryView(cells, state, previous, active, watched = new Set()) 
   const button = i => `<button aria-pressed="${watched.has(i)}" aria-label="${action} at cell ${i}" title="${action} at cell ${i}">${i}</button>`;
   const value = active == null ? "" : `[${active}] = ${live(active) ?? "·"}`;
   return `<div class="readout"><span>${value}</span> Hand ${state.hand ?? "–"}</div>
-    <table aria-label="Rack memory"><tbody>
+    <div class="rackScroll"><table aria-label="Rack memory" style="min-width:${cells.length * 2.8 + 4.4}em"><tbody>
     ${row("Index", button, mark)}
     ${row("Start", i => cells[i], mark)}
     ${row("Now", live, style)}
-    </tbody></table>`;
+    </tbody></table></div>`;
 }
 
 // A read-only rack can only be observed on reads. On writable racks,
@@ -58,4 +58,22 @@ export function watchHit(previous, state, watched) {
     return state.reads > previous.reads ? `[${i}] = ${state.ram[key]}` : null;
   const from = previous.ram[key], to = state.ram[key];
   return from === to ? null : `[${i}]  ${from ?? "·"} → ${to ?? "·"}`;
+}
+
+// Stop once at a given immutable frame; an explicit resume passes that frame.
+export class BreakpointGate {
+  stopped = null;
+  reset() { this.stopped = null; }
+  check(state, code, marks) {
+    if (!state || state.done || state.error || !marks.has(code[state.pc]?.id)) {
+      this.reset();
+      return false;
+    }
+    if (this.stopped === state) {
+      this.reset();
+      return false;
+    }
+    this.stopped = state;
+    return true;
+  }
 }

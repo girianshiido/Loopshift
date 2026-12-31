@@ -1,5 +1,5 @@
-import { icon } from "./icons.js?v=1.1.0";
-import { Soundtrack } from "./soundtrack.js?v=1.1.0";
+import { icon } from "./icons.js?v=1.1.1";
+import { Soundtrack } from "./soundtrack.js?v=1.1.1";
 const $ = id => document.getElementById(id);
 let timer;
 export function notice(text) {
@@ -109,57 +109,104 @@ $("install").onclick = async () => {
       : "Open your browser menu → Install Loopshift or Add to Home screen.");
 };
 
-const button = $("update");
+const button = $("update"), reload = $("reloadUpdate");
 button.innerHTML = icon("update") + "Update";
-let registration, applying = false;
-function ready() {
-  button.classList.add("ready");
-  button.title = "Install update";
+let registration, applying = false, reloadRequired = false, activationTimer;
+let guard = () => true;
+export function updateGuard(fn) { guard = fn; }
+function syncUpdate() {
+  const waiting = !!registration?.waiting;
+  button.classList.toggle("ready", reloadRequired || waiting);
+  button.title = reloadRequired ? "Reload to finish updating" : waiting ? "Install update" : "Check for updates";
+  button.innerHTML = icon("update") + (reloadRequired ? "Reload" : "Update");
+  reload.hidden = !reloadRequired;
 }
+function requestReload() {
+  applying = false;
+  clearTimeout(activationTimer);
+  if (!guard()) {
+    notice("Game not saved. Export it before reloading.");
+    syncUpdate();
+    return;
+  }
+  location.reload();
+}
+reload.onclick = requestReload;
 function watch(worker) {
   if (!worker) return;
-  const sync = () => {
-    if (worker.state === "installed" && registration.active) ready();
-  };
-  worker.addEventListener("statechange", sync);
-  sync();
+  worker.addEventListener("statechange", syncUpdate);
+  syncUpdate();
 }
 async function register() {
   if (!("serviceWorker" in navigator)) return;
+  let controller = navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (applying) location.reload();
+    const next = navigator.serviceWorker.controller;
+    if (next && (applying || (controller && controller !== next))) {
+      reloadRequired = true;
+      syncUpdate();
+      if (applying) requestReload();
+    }
+    controller = next;
   });
   registration = await navigator.serviceWorker.register("./sw.js", {updateViaCache:"none"});
   registration.addEventListener("updatefound", () => watch(registration.installing));
   watch(registration.installing);
-  if (registration.waiting) ready();
+  syncUpdate();
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) registration.update().catch(() => {});
+    if (!document.hidden) {
+      syncUpdate();
+      registration.update().catch(() => {});
+    }
+  });
+}
+function waitForInstall(worker) {
+  return new Promise((resolve,reject) => {
+    const timeout = setTimeout(() => finish(false),45000);
+    function finish(ok) {
+      clearTimeout(timeout);
+      worker.removeEventListener("statechange",check);
+      ok ? resolve() : reject(new Error("Update unavailable"));
+    }
+    function check() {
+      if (worker.state === "redundant") finish(false);
+      else if (["installed","activating","activated"].includes(worker.state)) finish(true);
+    }
+    worker.addEventListener("statechange",check);
+    check(); // The worker may already have finished installing.
   });
 }
 const started = register().catch(() => {});
 button.onclick = async () => {
+  if (reloadRequired) { requestReload(); return; }
+  if (applying) return;
   button.disabled = true;
   try {
     await started;
     if (!registration) return notice("Updates require a secure connection and service workers.");
     if (!registration.waiting) await registration.update();
-    const worker = registration.installing;
-    if (worker) {
+    if (registration.installing) {
       notice("Downloading…");
-      await new Promise((resolve, reject) => {
-        worker.addEventListener("statechange", () => {
-          if (worker.state === "redundant") reject();
-          if (["installed","activating","activated"].includes(worker.state)) resolve();
-        });
-      });
+      await waitForInstall(registration.installing);
     }
+    if (reloadRequired) { requestReload(); return; }
     const waiting = registration.waiting;
-    if (!waiting) return notice("Loopshift is up to date.");
+    if (!waiting) {
+      syncUpdate();
+      return notice("Loopshift is up to date.");
+    }
     applying = true;
     notice("Updating…");
+    activationTimer = setTimeout(() => {
+      applying = false;
+      syncUpdate();
+      notice(reloadRequired ? "Reload to finish updating." : "Update pending. Try again.");
+    },45000);
     waiting.postMessage("APPLY");
   } catch {
+    applying = false;
+    clearTimeout(activationTimer);
+    syncUpdate();
     notice("Couldn’t check for updates. Try again when online.");
   } finally { button.disabled = false; }
 };

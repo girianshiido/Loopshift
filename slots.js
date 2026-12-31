@@ -85,5 +85,12 @@ export function put(code, instruction, at, from = -1, insert = false) {
     const target = moved.get(line.target) ?? line.target;
     return { ...line, id, target };
   });
-  return { next, at };
+  return { next, at, moved };
+}
+
+
+// Breakpoints follow the instruction, not the physical address it occupied.
+export function remapBreakpoints(marks, code, moved = new Map()) {
+  const occupied = new Set(code.filter(row => row.op).map(row => row.id));
+  return new Set([...marks].map(id => moved.get(id) ?? id).filter(id => occupied.has(id)));
 }

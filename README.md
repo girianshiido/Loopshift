@@ -1,6 +1,6 @@
 # Loopshift
 
-[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v1.1.0
+[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v1.1.1
 
 A programming puzzle game starring Milo, the last scientist on shift. Build a program by dragging blocks into the editor. Tap a table or line to bind a reference. Run the program, step through it in either direction or use the lightning bolt to check all batches instantly.
 
@@ -17,6 +17,14 @@ Complete all six missions of each prerequisite wing. One star per mission is eno
 | Sequences + Stacks | Procedures |
 | Sequences + Array sorting | Dynamic programming |
 | Array sorting + Search | Permutations, Linked structures |
+
+## Version 1.1.1 — reliability
+
+- Isolate damaged saves, export the original, recover valid records or restore a backup without destroying the original. Protect concurrent writes.
+- Restore the next unfinished mission after a win, or the map after the last mission in a wing; preserve an unfinished draft.
+- Breakpoints follow moved instructions and undo/redo, and stop before the first instruction.
+- Other open tabs signal a required reload when a new service worker takes control; protect unsaved progress before reloading.
+- Keep large memory inspectors readable with horizontal scrolling.
 
 ## Version 1.1.0 — curriculum audit
 

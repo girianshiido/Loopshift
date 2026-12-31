@@ -1,5 +1,5 @@
-import { levels, available, missionOrder, revisionIds, newGoalIds } from "./levels.js?v=1.1.0";
-import { run } from "./engine.js?v=1.1.0";
+import { levels, available, missionOrder, revisionIds, newGoalIds, wingLevels } from "./levels.js?v=1.1.1";
+import { run } from "./engine.js?v=1.1.1";
 
 const revised = new Set(revisionIds), newGoal = new Set(newGoalIds);
 // Validate archived code against the original mission, not a new palette/cap.
@@ -33,11 +33,21 @@ const previousRules = {
 const key = "loopshift-campaigns";
 const legacy = "loopshift-v1";
 export const fresh = (slot) => ({
-  revision: 2, archive: {}, at: 0, speed: 1, programs: {}, solved: {}, name: "Milo " + (slot + 1),
+  revision: 2, archive: {}, at: 0, afterWin: false, speed: 1, programs: {}, solved: {}, name: "Milo " + (slot + 1),
 });
-export const resume = (game) => available(levels[game.at], game.solved)
-  ? game.at
-  : (missionOrder.find(l => !game.solved[l.i] && available(l, game.solved))?.i ?? 0);
+export function resumePlan(game) {
+  const current = levels[game.at];
+  if (available(current, game.solved)) {
+    if (game.afterWin && game.solved[current.i] && !game.solved[current.i].legacy) {
+      const next = wingLevels[current.wing].slice(current.position + 1)
+        .find(l => !game.solved[l.i] && available(l, game.solved));
+      return next ? {id:next.i,map:false} : {id:current.i,map:true};
+    }
+    return {id:current.i,map:false};
+  }
+  return {id:missionOrder.find(l => !game.solved[l.i] && available(l, game.solved))?.i ?? 0,map:false};
+}
+export const resume = game => resumePlan(game).id;
 
 function check(valid) {
   if (!valid) throw new Error("Invalid Loopshift save");
@@ -141,6 +151,12 @@ function clean(source, slot) {
       game.archive[k] = archive;
     }
   }
+  const best = game.solved[game.at], draft = game.programs[game.at];
+  // 1.1.0 did not store the completion flag; infer it only from a matching
+  // certified draft. Do not treat inherited clearances as fresh wins.
+  game.afterWin = typeof source.afterWin === "boolean" ? source.afterWin :
+    !!(!old && best && !best.legacy && draft &&
+      [best.shortest,best.fastest].some(rows => rows && JSON.stringify(rows) === JSON.stringify(draft)));
   return game;
 }
 export function imported(text, slot) {
@@ -150,33 +166,93 @@ export function imported(text, slot) {
 }
 export const exported = game => JSON.stringify({format:"loopshift-1", game});
 
+// A broken record must not prevent the remaining campaigns from loading.
+export function recoverDamaged(raw, slot) {
+  if (!object(raw) || ![undefined,2].includes(raw.revision)) return null;
+  const base = {...raw, at:integer(raw.at) && raw.at < levels.length ? raw.at : 0,
+    programs:{}, solved:{}, archive:{}, afterWin:false};
+  const game = clean(base,slot);
+  let kept = 0, lost = 0;
+  for (const field of ["programs","solved","archive"]) {
+    if (!object(raw[field])) { if (raw[field] !== undefined || field !== "archive") lost++; continue; }
+    for (const [k,value] of Object.entries(raw[field])) {
+      try {
+        const part = clean({...base,[field]:{[k]:value}},slot);
+        Object.assign(game.programs,part.programs);
+        Object.assign(game.solved,part.solved);
+        for (const [id,entry] of Object.entries(part.archive))
+          Object.assign(game.archive[id] ??= {},entry);
+        kept++;
+      } catch { lost++; }
+    }
+  }
+  return kept ? {game,kept,lost} : null;
+}
+
 export function campaigns(getStore) {
-  const book = {slots:[null, null, null], last:0};
+  const book = {slots:[null,null,null], damaged:[null,null,null], recovery:[], last:0, unreadable:null};
   let store, previous;
   try {
     store = getStore();
     previous = store.getItem(key);
     if (previous !== null) {
       const raw = JSON.parse(previous);
-      check(raw.slots.length === 3 && [0,1,2].includes(raw.last));
-      book.slots = raw.slots.map((s, i) => s === null ? null : clean(s, i));
-      book.last = raw.last;
+      check(object(raw) && Array.isArray(raw.slots) && raw.slots.length === 3);
+      if (Array.isArray(raw.recovery)) book.recovery = raw.recovery;
+      else if (raw.recovery !== undefined) book.recovery = [{slot:null,raw:raw.recovery}];
+      for (const [i,value] of raw.slots.entries()) {
+        if (value === null) continue;
+        try { book.slots[i] = clean(value,i); }
+        catch { book.damaged[i] = {raw:value}; }
+      }
+      book.last = [0,1,2].includes(raw.last) ? raw.last : 0;
     } else {
       const old = store.getItem(legacy);
-      if (old) book.slots[0] = clean(JSON.parse(old), 0);
+      if (old) {
+        try { const raw = JSON.parse(old); try { book.slots[0] = clean(raw,0); }
+          catch { book.damaged[0] = {raw}; } }
+        catch { book.damaged[0] = {raw:old}; }
+      }
     }
   } catch {
-    // Never overwrite unreadable storage. Keep the session exportable.
-    store = null;
+    // An unreadable envelope cannot safely be overwritten.
+    book.unreadable = previous ?? null;
+    if (previous == null) store = null;
   }
+  if (!book.slots[book.last]) book.last = Math.max(0,book.slots.findIndex(Boolean));
+  const serialize = () => JSON.stringify({
+    slots:book.slots.map((game,i) => book.damaged[i] ? book.damaged[i].raw : game),
+    last:book.last,recovery:book.recovery,
+  });
+  let baseline = serialize();
+  book.free = () => book.slots.findIndex((game,i) => game === null && !book.damaged[i]);
+  book.isDirty = () => serialize() !== baseline;
+  book.replaceDamaged = (i,copy) => {
+    if (!book.damaged[i]) return false;
+    book.recovery.push({slot:i,raw:book.damaged[i].raw});
+    book.damaged[i] = null;
+    book.slots[i] = copy;
+    book.last = i;
+    return true;
+  };
   book.persist = () => {
     try {
-      if (!store || store.getItem(key) !== previous) return false;
-      const next = JSON.stringify({slots:book.slots, last:book.last});
-      store.setItem(key, next);
-      previous = next;
+      if (!store || book.unreadable !== null || store.getItem(key) !== previous) return false;
+      const next = serialize();
+      if (next !== previous) store.setItem(key,next);
+      previous = baseline = next;
       return true;
     } catch { return false; }
+  };
+  book.rebuild = () => {
+    if (book.unreadable === null || !store) return false;
+    const raw = book.unreadable;
+    book.recovery.push({slot:null,raw});
+    book.unreadable = null;
+    if (book.persist()) return true;
+    book.unreadable = raw;
+    book.recovery.pop();
+    return false;
   };
   return book;
 }

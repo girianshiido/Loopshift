@@ -1,8 +1,8 @@
-import { Trace, memoryView, watchHit } from "./trace.js?v=1.1.0";
-import { cycleDiagram, routeDiagram } from "./cycles.js?v=1.1.0";
-import { targets } from "./targets.js?v=1.1.0";
-import { grid, erase, put, size, gaps, closeGaps } from "./slots.js?v=1.1.0";
-import { levels, wings, readTree, available, missingWings, wingLevels, missionOrder, nextMission } from "./levels.js?v=1.1.0";
+import { Trace, memoryView, watchHit, BreakpointGate } from "./trace.js?v=1.1.1";
+import { cycleDiagram, routeDiagram } from "./cycles.js?v=1.1.1";
+import { targets } from "./targets.js?v=1.1.1";
+import { grid, erase, put, size, gaps, closeGaps, remapBreakpoints } from "./slots.js?v=1.1.1";
+import { levels, wings, readTree, available, missingWings, wingLevels, missionOrder, nextMission } from "./levels.js?v=1.1.1";
 import {
   start,
   step,
@@ -11,16 +11,16 @@ import {
   branches,
   memory,
   writable,
-} from "./engine.js?v=1.1.0";
-import { icon, help } from "./icons.js?v=1.1.0";
-import { display, travel } from "./scene.js?v=1.1.0";
+} from "./engine.js?v=1.1.1";
+import { icon, help } from "./icons.js?v=1.1.1";
+import { display, travel } from "./scene.js?v=1.1.1";
 const $ = (id) => document.getElementById(id);
 const dialog = document.querySelector("dialog"),
   article = document.querySelector("article");
 const pad = (n) => String(n).padStart(2, "0");
-import { campaigns, fresh, imported, exported, resume } from "./saves.js?v=1.1.0";
-import { themeFor } from "./soundtrack.js?v=1.1.0";
-import { soundButtons, cue, notice, musicScene } from "./app.js?v=1.1.0";
+import { campaigns, fresh, imported, exported, resume, resumePlan, recoverDamaged } from "./saves.js?v=1.1.1";
+import { themeFor } from "./soundtrack.js?v=1.1.1";
+import { soundButtons, cue, notice, musicScene, updateGuard } from "./app.js?v=1.1.1";
 const params = new URLSearchParams(location.search);
 const practice = params.has("practice");
 const guest = practice || params.has("guest");
@@ -30,6 +30,7 @@ const unlocked = (l) => available(l, data.solved);
 const breaks = new Set();
 const watched = new Set();
 const trace = new Trace();
+const gate = new BreakpointGate();
 let l,
   code,
   test,
@@ -49,7 +50,11 @@ let l,
   storage = true;
 function save() {
   data.programs[l.i] = code;
-  if (!guest) storage = book.persist();
+  if (!guest) {
+    const prior = storage;
+    storage = book.persist();
+    if (prior !== storage) update();
+  }
 }
 function openLevel(i) {
   if (!unlocked(levels[i])) return;
@@ -59,6 +64,7 @@ function openLevel(i) {
   l = levels[i];
   musicScene(themeFor(wings[l.wing]));
   data.at = i;
+  data.afterWin = false;
   code = grid(data.programs[i] || [], l.limit);
   history = [];
   future = [];
@@ -205,7 +211,21 @@ function registers(active) {
   const live = pointer ? s.ram[pointer] : null;
   const address = live ?? (s.place.startsWith("@") ? Number(s.place.slice(1)) : null);
   if (!$("memoryView").hidden) {
-    $("memoryView").innerHTML = memoryView(test.cells, s, trace.frames[trace.index - 1], address, watched);
+    const view = $("memoryView"), old = view.querySelector(".rackScroll");
+    const left = old?.scrollLeft ?? 0;
+    const prior = view.dataset.address;
+    view.innerHTML = memoryView(test.cells, s, trace.frames[trace.index - 1], address, watched);
+    const scroll = view.querySelector(".rackScroll");
+    scroll.scrollLeft = left;
+    if (address != null && prior !== String(address)) {
+      const cell = scroll.querySelector(`[data-watch="${address}"]`);
+      if (cell) {
+        const bounds = scroll.getBoundingClientRect(), rect = cell.getBoundingClientRect();
+        if (rect.left < bounds.left) scroll.scrollLeft += rect.left - bounds.left;
+        else if (rect.right > bounds.right) scroll.scrollLeft += rect.right - bounds.right;
+      }
+    }
+    view.dataset.address = address ?? "";
   } else if (!$("cycles").hidden) {
     $("cycles").innerHTML = l.linked
       ? routeDiagram(test, address, s, watched)
@@ -309,7 +329,7 @@ function update() {
           ? s.pc
           : s.error
             ? s.last
-            : s.steps && !s.done
+            : (s.steps || gate.stopped === s) && !s.done
               ? s.pc
               : -1;
   for (const [i, row] of Array.from($("lines").children).entries()) {
@@ -320,7 +340,7 @@ function update() {
   registers(active);
   $("play").innerHTML =
     icon(playing ? "pause" : "play") +
-    (playing ? "Pause" : s.steps && !s.done && !s.error ? "Resume" : "Run");
+    (playing ? "Pause" : (s.steps || gate.stopped === s) && !s.done && !s.error ? "Resume" : "Run");
   $("over").hidden = !l.ops.includes("CALL");
   $("over").disabled = !!(
     playing ||
@@ -336,7 +356,7 @@ function update() {
   $("seek").value = trace.index;
   $("position").textContent = trace.index + " / " + trace.end;
   $("seek").setAttribute("aria-valuetext", "Step " + trace.index + " of " + trace.end);
-  $("stop").disabled = !s.steps && !trace.end && !motion && !s.error && !msg && !pending;
+  $("stop").disabled = !s.steps && !trace.end && !motion && !s.error && !msg && !pending && gate.stopped !== s;
   const token = (x, cls) => '<span class="token ' + cls + '">' + x + "</span>";
   $("input").innerHTML = test.input
     .map((v, i) => token(v, i < s.read ? "used" : ""))
@@ -372,6 +392,7 @@ function update() {
   let content = msg;
   if (!playing && !motion && !msg && !s.done) {
     const hit = watchHit(trace.frames[trace.index - 1], s, watched);
+    if (gate.stopped === s) content = "Breakpoint · line " + pad(s.pc + 1);
     if (hit) content = '<span class="watchHit">● ' + hit + '</span>';
   }
   if (pending)
@@ -391,7 +412,7 @@ function update() {
       s.error +
       "</span>" +
       (test !== l.tests[0] ? '<button id="replay">Replay test</button>' : "");
-  if (!storage) content += " Storage unavailable.";
+  if (!storage) content += " Not saved · export your game from Saved games.";
   $("status").innerHTML = content;
   // Status changes resize the scroll area, especially at a watchpoint.
   if (active >= 0) visible(active);
@@ -414,27 +435,30 @@ function reset(t = test) {
   motion = pending = null;
   s = start(l, code, t);
   cursor = -1;
+  gate.reset();
   trace.reset(s);
   msg = "";
   fault = -1;
   display(s, t.input, true);
   render();
 }
-function pruneBreakpoints() {
-  for (const id of breaks)
-    if (!code.some((c) => c.id === id && c.op)) breaks.delete(id);
+function replaceBreakpoints(marks) {
+  breaks.clear();
+  for (const id of marks) breaks.add(id);
 }
-function edit(next, select = null) {
+const snapshot = () => ({code,breaks:[...breaks]});
+function edit(next, select = null, moved = undefined) {
   if (!next || next.length > l.limit) {
     msg = '<span class="warn">Line limit reached.</span>';
     update();
     return;
   }
-  history.push(code);
+  history.push(snapshot());
   if (history.length > 150) history.shift();
   future = [];
   code = next;
-  pruneBreakpoints();
+  replaceBreakpoints(remapBreakpoints(breaks,code,moved));
+  data.afterWin = false;
   reset();
   save();
   if (select) {
@@ -471,16 +495,18 @@ function add(op, i = cursor, copy, insert = false) {
     : branches.includes(op)
       ? "target"
       : "";
-  edit(next, mode && !copy ? { kind: mode, i: at } : null);
+  edit(next, mode && !copy ? { kind: mode, i: at } : null, placed.moved);
   visible(at);
 }
 function undo(redo = false) {
   const src = redo ? future : history,
     dst = redo ? history : future;
   if (!src.length) return;
-  dst.push(code);
-  code = src.pop();
-  pruneBreakpoints();
+  dst.push(snapshot());
+  const previous = src.pop();
+  code = previous.code;
+  replaceBreakpoints(previous.breaks);
+  data.afterWin = false;
   reset();
   save();
 }
@@ -566,6 +592,7 @@ $("size").onclick = scores;
 function traceCase(t) {
   test = t;
   s = start(l, code, test);
+  gate.reset();
   trace.reset(s);
   do {
     s = trace.record(step(code, test, s));
@@ -593,6 +620,7 @@ function conclude() {
     size: Math.min(old?.size ?? Infinity, size(code)),
     steps: Math.min(old?.steps ?? Infinity, cost),
   };
+  data.afterWin = true;
   save();
   msg = completion();
   update();
@@ -605,7 +633,8 @@ function commit(next) {
   s = trace.record(next);
   motion = null;
   display(s, test.input);
-  if (s.error || (!s.done && (breaks.has(code[s.pc]?.id) ||
+  const stopped = gate.check(s,code,breaks);
+  if (s.error || (!s.done && (stopped ||
       watchHit(trace.frames[trace.index - 1], s, watched)))) pause();
   if (s.done) conclude();
   else update();
@@ -639,6 +668,7 @@ function play() {
   }
   if (s.error || s.done) reset(test);
   if (!check()) return;
+  if (!motion && gate.check(s,code,breaks)) { update(); return; }
   playing = true;
   clock = performance.now();
   render();
@@ -670,6 +700,7 @@ function stepOver() {
 function seek(index) {
   pause();
   motion = null;
+  gate.reset();
   s = trace.seek(index);
   msg = s.done ? completion() : "";
   fault = -1;
@@ -894,16 +925,25 @@ function title() {
   $("continue").innerHTML = icon("play") + "<span>Continue<em></em></span>";
   if (recent) $("continue").querySelector("em").textContent = summary(recent);
   $("newGame").classList.toggle("lead", !recent);
-  $("newGame").hidden = !book.slots.includes(null);
+  $("newGame").hidden = book.free() < 0;
   $("newGame").innerHTML = icon("plus") + "New game";
   $("saves").innerHTML = icon("file") + "Saved games";
   if (!storage) notice("Not saved on this device. Export your game before leaving.");
+  else if (book.damaged.some(Boolean)) notice("A saved game needs recovery. Open Saved games.");
 }
 function enter(slot, create = false) {
+  if (slot < 0 || slot >= book.slots.length || book.damaged[slot]) return;
   if (create && !book.slots[slot]) book.slots[slot] = fresh(slot);
   data = book.slots[slot];
+  if (!data) return;
   book.last = slot;
-  playLevel(resume(data));
+  const plan = resumePlan(data);
+  playLevel(plan.id);
+  if (plan.map) {
+    data.afterWin = true;
+    save();
+    map();
+  }
 }
 function playLevel(index) {
   onTitle = false;
@@ -912,6 +952,13 @@ function playLevel(index) {
   $("game").hidden = false;
   openLevel(index);
 }
+function download(name,text) {
+  const link = document.createElement("a");
+  link.download = name;
+  link.href = URL.createObjectURL(new Blob([text],{type:"application/json"}));
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href),30000);
+}
 function manage(message = "") {
   const slots = book.slots.map((game, i) =>
     '<div class="slot" data-slot="' + i + '">' + (game
@@ -919,14 +966,44 @@ function manage(message = "") {
         '<button class="rename" title="Rename" aria-label="Rename">' + icon("edit") + '</button>' +
         '<button class="export" title="Export" aria-label="Export">' + icon("install") + '</button>' +
         '<button class="delete" title="Delete" aria-label="Delete">' + icon("trash") + '</button>'
-      : '<button class="load">' + icon("plus") + 'New game</button><button class="import">Import</button>') +
+      : book.damaged[i]
+        ? '<span class="damaged">Damaged save</span><button class="raw">Export</button>' +
+          (recoverDamaged(book.damaged[i].raw,i) ? '<button class="recover">Recover</button>' : '') +
+          '<button class="import">Restore</button>'
+        : '<button class="load">' + icon("plus") + 'New game</button><button class="import">Import</button>') +
     '</div>').join("");
-  popup('<h2>Saved games</h2>' + slots + '<p role="status">' + message + '</p>');
+  popup('<h2>Saved games</h2>' + slots +
+    (book.unreadable !== null ? '<button id="rawEnvelope">Export unreadable storage</button> <button id="rebuildStorage">Repair storage</button>' : '') +
+    (book.recovery.length ? '<button id="rawRecovery">Export recovery archive</button>' : '') +
+    '<p role="status">' + message + '</p>');
+  if ($("rawEnvelope")) $("rawEnvelope").onclick = () => download("Loopshift-unreadable.json",book.unreadable);
+  if ($("rebuildStorage")) $("rebuildStorage").onclick = () => {
+    popup('<h2>Repair local storage?</h2><p>The unreadable original will be kept in the recovery archive. Games from this session are retained.</p>' +
+      '<div class="confirm"><button id="cancel">Cancel</button><button id="repair">Repair</button></div>');
+    $("cancel").onclick = () => manage();
+    $("repair").onclick = () => {
+      if (book.rebuild()) refresh();
+      else manage("Could not repair storage. Export your games and the original first.");
+    };
+  };
+  if ($("rawRecovery")) $("rawRecovery").onclick = () => download("Loopshift-recovery.json",JSON.stringify(book.recovery));
   article.querySelectorAll(".slot").forEach(row => {
     const i = Number(row.dataset.slot);
     const game = book.slots[i];
     const find = name => row.querySelector(name);
-    find(".load").onclick = () => enter(i, !game);
+    if (find(".load")) find(".load").onclick = () => enter(i, !game);
+    if (book.damaged[i]) {
+      find(".raw").onclick = () => download("Loopshift-damaged-" + (i+1) + ".json",JSON.stringify(book.damaged[i].raw));
+      if (find(".recover")) find(".recover").onclick = () => {
+        const recovered = recoverDamaged(book.damaged[i].raw,i);
+        if (!recovered) return;
+        popup('<h2>Recover saved game?</h2><p>' + recovered.kept + ' valid records · ' +
+          recovered.lost + ' damaged or missing fields. The original is retained in the recovery archive.</p>' +
+          '<div class="confirm"><button id="cancel">Cancel</button><button id="recoverSave">Recover</button></div>');
+        $("cancel").onclick = () => manage();
+        $("recoverSave").onclick = () => { book.replaceDamaged(i,recovered.game); refresh(); };
+      };
+    }
     if (!game) {
       find(".import").onclick = () => {
         const input = $("upload");
@@ -938,8 +1015,8 @@ function manage(message = "") {
             if (file.size > 2000000) throw new Error();
             const copy = imported(await file.text(), i);
             if (book.slots[i] || !onTitle) return;
-            book.slots[i] = copy;
-            book.last = i;
+            if (book.damaged[i]) book.replaceDamaged(i,copy);
+            else { book.slots[i] = copy; book.last = i; }
             refresh();
           } catch { manage("Choose a valid Loopshift save file."); }
         };
@@ -963,11 +1040,7 @@ function manage(message = "") {
       };
     };
     find(".export").onclick = () => {
-      const link = document.createElement("a");
-      link.download = "Loopshift-" + game.name.replace(/[^\p{L}\p{N}_-]/gu, "-") + ".json";
-      link.href = URL.createObjectURL(new Blob([exported(game)], {type:"application/json"}));
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+      download("Loopshift-" + game.name.replace(/[^\p{L}\p{N}_-]/gu, "-") + ".json",exported(game));
     };
     find(".delete").onclick = () => {
       popup('<h2>Delete saved game?</h2><p></p><div class="confirm"><button id="cancel">Cancel</button><button id="eraseSave">Delete</button></div>');
@@ -987,8 +1060,15 @@ function refresh() {
   manage(storage ? "" : "Storage unavailable or changed in another tab. Export your game.");
 }
 $("continue").onclick = () => enter(book.last);
-$("newGame").onclick = () => enter(book.slots.indexOf(null), true);
+$("newGame").onclick = () => enter(book.free(), true);
 $("saves").onclick = () => manage();
+updateGuard(() => {
+  if (guest) return onTitle || confirm("Reloading will discard this temporary game. Continue?");
+  if (!book.isDirty() || book.persist()) return true;
+  if (!onTitle) { storage = false; update(); }
+  else notice("Export your game before reloading. Storage could not be updated.");
+  return false;
+});
 if (guest) {
   data = practice && book.slots[book.last] || fresh(0);
   const entry = missionOrder[Number(params.get("practice")) - 1]?.i;
@@ -1016,7 +1096,9 @@ function lineClick(e) {
     const id = code[i].id;
     if (breaks.has(id)) breaks.delete(id);
     else breaks.add(id);
+    gate.reset();
     e.target.closest(".num").classList.toggle("stopHere", breaks.has(id));
+    update();
     return;
   }
   const arg = e.target.closest(".arg")?.dataset.arg;
@@ -1175,7 +1257,7 @@ document.addEventListener("pointerup", (e) => {
   if (to.row === $("lines").children[i]) return;
   const placed = put(code, code[i], to.at, i, to.insert);
   if (placed && placed.at !== i) {
-    edit(placed.next);
+    edit(placed.next, null, placed.moved);
     visible(placed.at);
   }
 });
