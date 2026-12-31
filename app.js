@@ -1,5 +1,5 @@
-import { icon } from "./icons.js?v=1.1.2";
-import { Soundtrack } from "./soundtrack.js?v=1.1.2";
+import { icon } from "./icons.js?v=1.2.0";
+import { Soundtrack } from "./soundtrack.js?v=1.2.0";
 const $ = id => document.getElementById(id);
 let timer;
 export function notice(text) {

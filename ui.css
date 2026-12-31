@@ -2073,3 +2073,76 @@ body:has(#title:not([hidden])) #reloadUpdate { display:none; }
   }
 }
 #world .cell:focus-visible .surface { stroke:var(--mint); stroke-width:9; }
+
+/* Review results are optional; the normal editor remains unchanged. */
+#status .passReport { color:var(--mint); background:#205648; }
+#status .failReport { color:#ffd2c6; background:#633b3d; }
+#status .checking { color:var(--mint); font-variant-numeric:tabular-nums; }
+.row.heat { background-image:linear-gradient(to right,#69ebbe16 var(--heat),transparent var(--heat)); }
+.row.heat .num { display:flex; flex-direction:column; align-items:center; gap:0; line-height:1.04; }
+.row.heat .num::after { content:attr(data-hits); color:var(--mint); font-size:.65em; font-weight:550; }
+.mapFilters,.reportTabs { display:flex; align-items:center; flex-wrap:wrap; gap:.3em; }
+.mapFilters { margin-top:.55em; }
+.mapFilters button,.reportTabs button {
+  min-height:2em; border:1px solid var(--line); background:#193649;
+  color:#bed4e0; padding:.35em .72em; font-size:.85em;
+}
+.mapFilters button[aria-pressed="true"],.reportTabs button[aria-pressed="true"] {
+  color:var(--bg); background:var(--mint); border-color:var(--mint); font-weight:700;
+}
+.mapTitle h2 { flex-wrap:wrap; }
+.track.filtered { display:flex; flex-wrap:wrap; background:none; }
+.track.filtered button { flex:0 1 9rem; min-width:7rem; }
+.track.filtered .missionName { display:block; }
+.track.filtered .address { flex-direction:row; gap:.35em; }
+dialog.reviewDialog { width:min(95vw,680px); padding:1.15rem; overflow:auto; }
+.reviewDialog article { min-width:0; display:block; }
+.reviewDialog h2 { margin:.18em 1.4em .5em 0; }
+.reportHeading { padding-right:1.6em; }
+.reportMetrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.45rem; margin:.45em 0; }
+.reportMetrics > div {
+  padding:.55em .5em; border:1px solid #315365; background:#183648; border-radius:9px;
+  min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:.2em;
+}
+.reportMetrics strong { font:750 clamp(.95rem,3.8vw,1.35rem) ui-monospace,Menlo,monospace; white-space:nowrap; }
+.reportMetrics small { text-transform:none; letter-spacing:0; font-size:.72em; color:var(--dim); }
+.passText { color:var(--mint); }
+.failText { color:#ffb1a1; }
+.reportResources { font-size:.8rem; color:var(--dim); margin:.4em 0; }
+.reportTabs { margin:.65em 0; }
+.testJump { display:flex; gap:.35em; align-items:center; margin-bottom:.55em; }
+.testJump button,.reportPages button,.reportHeatHeader button { background:#23475b; border:1px solid #36596b; font-size:.88em; min-height:2.1rem; }
+.testJump label { display:flex; align-items:center; gap:.3em; color:var(--dim); font-size:.84em; }
+#testNumber { width:5em; min-width:0; font:inherit; font-size:16px; padding:.35em; color:#e7f6f7; border:1px solid #446275; background:#0f2738; border-radius:7px; user-select:text; -webkit-user-select:text; }
+.caseList { display:grid; gap:.3rem; }
+.caseChoice {
+  width:100%; display:grid; grid-template-columns:minmax(2.4em,auto) minmax(0,1fr) auto;
+  align-items:center; text-align:left; gap:.55em; padding:.45em .55em;
+  background:#102a3c; border:1px solid #2e4e63; border-radius:9px; min-height:2.9em;
+}
+.caseChoice:hover,.caseChoice[aria-current="true"] { border-color:#69ebbe; background:#1b3e50; }
+.caseNo { font:700 .8rem ui-monospace,Menlo,monospace; white-space:nowrap; color:#c8dfeb; }
+.caseContent { display:flex; flex-direction:column; gap:.16em; min-width:0; font:600 .77rem ui-monospace,Menlo,monospace; overflow-wrap:anywhere; }
+.caseContent span { color:#d5e5ee; min-width:0; }
+.caseContent b { color:#99c4d7; }
+.caseContent em { color:#ffc0ac; font:500 .78rem system-ui; }
+.caseCost { text-align:right; font:700 .8rem ui-monospace,Menlo,monospace; white-space:nowrap; }
+.caseCost small { display:block; font-size:.65em; text-transform:none; letter-spacing:0; }
+.noCases { color:var(--mint); padding:.75rem; }
+.reportPages { display:flex; align-items:center; justify-content:space-between; margin-top:.45em; }
+.reportPages small { font-variant-numeric:tabular-nums; letter-spacing:0; }
+.reportHeatHeader { display:flex; align-items:center; justify-content:space-between; gap:.5em; font-size:.9em; margin:.5em 0; }
+.lineStats { display:grid; gap:.26em; }
+.lineStats button { display:flex; justify-content:space-between; min-height:2.1em; background:linear-gradient(to right,#20584e var(--hits),#183648 var(--hits)); border:1px solid #30576a; border-radius:7px; padding:.3em .6em; font:600 .9rem ui-monospace,Menlo,monospace; }
+.lineStats button:hover { border-color:var(--mint); }
+@media (max-width:400px) {
+  dialog.reviewDialog { padding:.85rem; }
+  .reportMetrics { gap:.28rem; }
+  .reportMetrics > div { padding:.45em .35em; }
+  .reportTabs button,.mapFilters button { padding:.32em .45em; }
+  .testJump { gap:.25em; }
+  #testNumber { width:3.7em; }
+  .caseChoice { gap:.28em; padding:.36em; }
+  .caseContent { font-size:.72rem; }
+  .caseCost { font-size:.73rem; }
+}

@@ -1026,3 +1026,63 @@ for (let n=1;n<=16;n++) {
 }
 assert.deepEqual(rackBanks(16).map(bank=>bank.length),[8,8]);
 console.log("Responsive rack banks, addresses, transfers and inspector watchpoints passed.");
+
+// Review uses precisely the same interpreter and score counters. Check
+// all 90 reference solutions over their entire test suites.
+import { inspectSuite, profileBatch, reviewOrder, reviewCase, starCount, campaignOverview, matchesMission } from "./review.js";
+let profiled = 0;
+for (const l of levels) {
+  const code = parse(solutions[l.i]);
+  const result = await inspectSuite(code,l,{sliceMs:Infinity});
+  assert(result.allPass,l.name);
+  assert.equal(result.passed,l.tests.length);
+  assert.equal(result.steps,targets[l.i][1]);
+  assert.equal(result.hits.reduce((a,b)=>a+b,0),result.steps);
+  assert.equal(result.rows.length,l.tests.length);
+  const base = run(code,l,l.tests[0]), row = result.rows[0];
+  assert.equal(row.reads,base.reads);
+  assert.equal(row.writes,base.writes);
+  assert.equal(row.steps,base.steps);
+  profiled += result.total;
+}
+{
+  const code = parse("T O"), level = {...levels[0],tests:[
+    {input:[1],expected:[1]},{input:[2],expected:[3]},{input:[4],expected:[4]}
+  ]};
+  const r = await inspectSuite(code,level);
+  assert.equal(r.allPass,false);
+  assert.equal(r.passed,2);
+  assert.equal(r.total,3);
+  assert.deepEqual(reviewOrder(r,"failed",3),[1]);
+  assert.deepEqual(reviewOrder(r,"all",3),[0,1,2]);
+  assert.deepEqual(reviewOrder(r,"slow",3),[0,1,2]);
+  assert.equal(reviewCase(r,0),1);
+  assert.equal(reviewCase(r,1),1);
+  assert.equal(reviewCase(r,2),1);
+  assert.equal(r.hits.reduce((a,b)=>a+b,0),r.steps);
+  assert(r.rows[1].error.includes("Expected"));
+  assert((await inspectSuite([],level)).fault);
+  const controller = new AbortController(), progress = [];
+  const cancelled = await inspectSuite(code,level,{signal:controller.signal,sliceMs:0,
+    onProgress:(done,total)=>progress.push([done,total]),
+    yieldTask:async()=>controller.abort()});
+  assert.equal(cancelled,null);
+  assert.deepEqual(progress,[[1,3]]);
+  const loop = profileBatch(parse("J1"),levels[1],levels[1].tests[0]);
+  assert.equal(loop.passed,false);
+  assert.equal(loop.steps,4001);
+  assert.match(loop.error,/Step limit/);
+}
+{
+  const solved = {};
+  assert.deepEqual(campaignOverview(solved),{cleared:0,stars:0,mastered:0,next:1,optimize:0});
+  assert(matchesMission(wingLevels[0][0],solved,"next"));
+  assert(!matchesMission(wingLevels[1][0],solved,"next"));
+  solved[wingLevels[0][0].i]={legacy:true};
+  assert.equal(starCount(wingLevels[0][0].i,solved[wingLevels[0][0].i]),1);
+  assert(matchesMission(wingLevels[0][0],solved,"optimize"));
+  assert(matchesMission(wingLevels[0][1],solved,"next"));
+  for (const l of levels) solved[l.i]={size:targets[l.i][0],steps:targets[l.i][1]};
+  assert.deepEqual(campaignOverview(solved),{cleared:90,stars:270,mastered:90,next:0,optimize:0});
+}
+console.log(profiled + " profiled reference batches, matching scores, failure navigation, cancellation and campaign filters passed.");

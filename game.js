@@ -1,26 +1,26 @@
-import { Trace, memoryView, watchHit, BreakpointGate } from "./trace.js?v=1.1.2";
-import { cycleDiagram, routeDiagram } from "./cycles.js?v=1.1.2";
-import { targets } from "./targets.js?v=1.1.2";
-import { grid, erase, put, size, gaps, closeGaps, remapBreakpoints } from "./slots.js?v=1.1.2";
-import { levels, wings, readTree, available, missingWings, wingLevels, missionOrder, nextMission } from "./levels.js?v=1.1.2";
+import { inspectSuite, reviewOrder, reviewCase, starCount, campaignOverview, matchesMission } from "./review.js?v=1.2.0";
+import { Trace, memoryView, watchHit, BreakpointGate } from "./trace.js?v=1.2.0";
+import { cycleDiagram, routeDiagram } from "./cycles.js?v=1.2.0";
+import { targets } from "./targets.js?v=1.2.0";
+import { grid, erase, put, size, gaps, closeGaps, remapBreakpoints } from "./slots.js?v=1.2.0";
+import { levels, wings, readTree, available, missingWings, wingLevels, missionOrder, nextMission } from "./levels.js?v=1.2.0";
 import {
   start,
   step,
-  run,
   validate,
   branches,
   memory,
   writable,
-} from "./engine.js?v=1.1.2";
-import { icon, help } from "./icons.js?v=1.1.2";
-import { display, travel } from "./scene.js?v=1.1.2";
+} from "./engine.js?v=1.2.0";
+import { icon, help } from "./icons.js?v=1.2.0";
+import { display, travel } from "./scene.js?v=1.2.0";
 const $ = (id) => document.getElementById(id);
 const dialog = document.querySelector("dialog"),
   article = document.querySelector("article");
 const pad = (n) => String(n).padStart(2, "0");
-import { campaigns, fresh, imported, exported, resume, resumePlan, recoverDamaged } from "./saves.js?v=1.1.2";
-import { themeFor } from "./soundtrack.js?v=1.1.2";
-import { soundButtons, cue, notice, musicScene, updateGuard } from "./app.js?v=1.1.2";
+import { campaigns, fresh, imported, exported, resume, resumePlan, recoverDamaged } from "./saves.js?v=1.2.0";
+import { themeFor } from "./soundtrack.js?v=1.2.0";
+import { soundButtons, cue, notice, musicScene, updateGuard } from "./app.js?v=1.2.0";
 const params = new URLSearchParams(location.search);
 const practice = params.has("practice");
 const guest = practice || params.has("guest");
@@ -48,6 +48,9 @@ let l,
   msg = "",
   fault = -1,
   storage = true;
+let report = null, checking = null, heatmap = false;
+const currentReport = () => report?.code === code ? report : null;
+let mapFilter = "all";
 function save() {
   data.programs[l.i] = code;
   if (!guest) {
@@ -59,6 +62,9 @@ function save() {
 function openLevel(i) {
   if (!unlocked(levels[i])) return;
   dialog.close();
+  cancelCheck();
+  report = null;
+  heatmap = false;
   breaks.clear();
   watched.clear();
   l = levels[i];
@@ -335,15 +341,15 @@ function selectCase(delta) {
 }
 $("prevCase").onclick = () => selectCase(-1);
 $("nextCase").onclick = () => selectCase(1);
-$("firstCase").onclick = () => selectCase(0);
+$("firstCase").onclick = testBrowser;
 function update() {
   const num = l.tests.indexOf(test) + 1;
   $("firstCase").textContent = "Test " + num;
-  $("firstCase").title =
-    "Test " + num + " of " + l.tests.length + " · Return to first test";
+  $("firstCase").title = "Test " + num + " of " + l.tests.length + " · Browse tests";
+  $("firstCase").setAttribute("aria-label","Test " + num + " of " + l.tests.length + " · Browse tests");
   $("cases").classList.toggle("failed", !!s.error);
   for (const id of ["prevCase", "firstCase", "nextCase"])
-    $(id).disabled = !!pending;
+    $(id).disabled = !!pending || !!checking;
   const active =
     fault >= 0
       ? fault
@@ -356,17 +362,36 @@ function update() {
             : (s.steps || gate.stopped === s) && !s.done
               ? s.pc
               : -1;
+  const verified = currentReport();
+  const heatMax = heatmap && verified ? Math.max(1,...verified.hits) : 1;
   for (const [i, row] of Array.from($("lines").children).entries()) {
     row.classList.toggle("active", i === active);
     row.classList.toggle("resumeAt", s.frames.at(-1)?.resume === i);
     row.classList.toggle("invalid", i === active && !!(fault >= 0 || s.error));
+    const showHeat = !!(heatmap && verified && code[i].op);
+    row.classList.toggle("heat",showHeat);
+    const number = row.querySelector(".num");
+    if (showHeat) {
+      const hits = verified.hits[i];
+      row.style.setProperty("--heat", `${100*hits/heatMax}%`);
+      number.dataset.hits = hits >= 10000 ? (hits/1000).toFixed(1)+"k" : String(hits);
+      number.title = `Toggle breakpoint · ${hits.toLocaleString("en")} executions in test suite`;
+    } else {
+      row.style.removeProperty("--heat");
+      delete number.dataset.hits;
+      number.title = code[i].op ? "Toggle breakpoint" : "Select line";
+    }
   }
   registers(active);
   $("play").innerHTML =
     icon(playing ? "pause" : "play") +
     (playing ? "Pause" : (s.steps || gate.stopped === s) && !s.done && !s.error ? "Resume" : "Run");
   $("over").hidden = !l.ops.includes("CALL");
+  $("play").disabled = !!checking;
+  $("step").disabled = !!checking;
+  $("test").disabled = !!checking;
   $("over").disabled = !!(
+    checking ||
     playing ||
     pending ||
     s.done ||
@@ -374,13 +399,15 @@ function update() {
     code[s.pc]?.op !== "CALL"
   );
   $("speed").textContent = data.speed + "×";
-  $("back").disabled = !trace.index && !motion;
-  $("scrubber").hidden = playing || trace.end < 2;
+  $("back").disabled = !!checking || (!trace.index && !motion);
+  $("scrubber").hidden = !!checking || playing || trace.end < 2;
   $("seek").max = trace.end;
   $("seek").value = trace.index;
   $("position").textContent = trace.index + " / " + trace.end;
   $("seek").setAttribute("aria-valuetext", "Step " + trace.index + " of " + trace.end);
-  $("stop").disabled = !s.steps && !trace.end && !motion && !s.error && !msg && !pending && gate.stopped !== s;
+  $("stop").disabled = !checking && !s.steps && !trace.end && !motion && !s.error && !msg && !pending && gate.stopped !== s;
+  $("stop").title = checking ? "Cancel tests" : "Reset";
+  $("stop").setAttribute("aria-label",$("stop").title);
   const token = (x, cls) => '<span class="token ' + cls + '">' + x + "</span>";
   $("input").innerHTML = test.input
     .map((v, i) => token(v, i < s.read ? "used" : ""))
@@ -436,6 +463,12 @@ function update() {
       s.error +
       "</span>" +
       (test !== l.tests[0] ? '<button id="replay">Replay test</button>' : "");
+  if (checking) content = '<span id="checkProgress" class="checking">Checking ' +
+    checking.done + ' / ' + l.tests.length + '…</span>';
+  else if (!playing && !motion && !pending && verified && !content.includes('id="review"')) {
+    if (s.done && !verified.allPass) content = '<span class="success">✓ Test ' + num + '</span>';
+    content += reviewButton(verified);
+  }
   if (!storage) content += " Not saved · export your game from Saved games.";
   $("status").innerHTML = content;
   // Status changes resize the scroll area, especially at a watchpoint.
@@ -446,6 +479,7 @@ function update() {
       play();
     };
   if ($("score")) $("score").onclick = scores;
+  if ($("review")) $("review").onclick = testBrowser;
   if ($("next"))
     $("next").onclick = () => (!unlocked(nextMission(l)) ? map() : openLevel(nextMission(l).i));
 }
@@ -454,6 +488,7 @@ function pause() {
   cancelAnimationFrame(frame);
 }
 function reset(t = test) {
+  cancelCheck();
   pause();
   test = t;
   motion = pending = null;
@@ -481,6 +516,8 @@ function edit(next, select = null, moved = undefined) {
   if (history.length > 150) history.shift();
   future = [];
   code = next;
+  report = null;
+  heatmap = false;
   replaceBreakpoints(remapBreakpoints(breaks,code,moved));
   data.afterWin = false;
   reset();
@@ -529,6 +566,8 @@ function undo(redo = false) {
   dst.push(snapshot());
   const previous = src.pop();
   code = previous.code;
+  report = null;
+  heatmap = false;
   replaceBreakpoints(previous.breaks);
   data.afterWin = false;
   reset();
@@ -578,23 +617,20 @@ function check() {
   return true;
 }
 function stars(i) {
-  const record = data.solved[i];
-  if (!record) return "";
-  if (record.legacy) return "★☆☆";
-  const [lines, steps] = targets[i];
-  const n = 1 + Number(record.size <= lines) + Number(record.steps <= steps);
-  return "★".repeat(n) + "☆".repeat(3 - n);
+  const n = starCount(i,data.solved[i]);
+  return n ? "★".repeat(n) + "☆".repeat(3-n) : "";
 }
 function scores() {
   const saved = data.solved[l.i];
   const best = saved?.legacy ? undefined : saved;
   const [lines, steps] = targets[l.i];
+  const checked = currentReport();
   popup(`<small>Optimization · ${pad(l.number)}</small><h2>${l.name} <strong class="stars">${stars(l.i)}</strong></h2>
  <p>${saved?.legacy ? "Cleared in an earlier version. Replay to earn the updated optimization stars. Your previous program is preserved in the exported save." : "One star for solving the mission. Earn the other two independently, even with different programs."}</p>
- <table><thead><tr><th></th><th>Goal</th><th>Best</th></tr></thead><tbody>
- <tr><th>Blocks</th><td>≤ ${lines}</td><td>${best?.size ?? "—"}</td></tr>
- <tr><th>Steps</th><td>≤ ${steps}</td><td>${best?.steps ?? "—"}</td></tr></tbody></table>
- <p>Steps count all ${l.tests.length} tests. Blank lines cost nothing.</p>
+ <table><thead><tr><th></th><th>Goal</th><th>Best</th><th>Current</th></tr></thead><tbody>
+ <tr><th>Blocks</th><td>≤ ${lines}</td><td>${best?.size ?? "—"}</td><td>${size(code)}</td></tr>
+ <tr><th>Steps</th><td>≤ ${steps}</td><td>${best?.steps ?? "—"}</td><td>${checked?.allPass ? checked.steps : "—"}</td></tr></tbody></table>
+ <p>Steps count all ${l.tests.length} tests. Blank lines cost nothing.</p>${checked ? '<button id="reviewScores" class="restore">Test report</button>' : ""}
  ${["shortest", "fastest"]
    .filter((k) => best?.[k])
    .map(
@@ -602,6 +638,7 @@ function scores() {
        '<button class="restore" data-best="' + k + '">Load ' + k + "</button>",
    )
    .join("")}`);
+  if ($("reviewScores")) $("reviewScores").onclick = testBrowser;
   article.querySelectorAll("[data-best]").forEach(
     (b) =>
       (b.onclick = () => {
@@ -623,34 +660,78 @@ function traceCase(t) {
   } while (!s.done && !s.error);
   display(s, test.input);
 }
-function conclude() {
+function cancelCheck() {
+  if (!checking) return;
+  checking.controller.abort();
+  checking = null;
+  msg = "";
+}
+function reviewButton(r) {
+  return `<button id="review" class="${r.allPass ? "passReport" : "failReport"}" title="Inspect test results">${r.allPass ? "✓ " : ""}${r.passed}/${r.total} tests</button>`;
+}
+async function conclude() {
+  if (checking) return;
   pause();
-  let cost = 0;
-  for (const t of l.tests) {
-    const result = run(code, l, t);
-    if (result.error) {
-      traceCase(t);
+  const owner = {controller:new AbortController(),code,level:l,preferred:l.tests.indexOf(test),done:0};
+  checking = owner;
+  report = null;
+  heatmap = false;
+  msg = "";
+  update();
+  try {
+    // Let the progress/cancel controls paint before starting the first batch.
+    await new Promise(resolve=>setTimeout(resolve,0));
+    const result = await inspectSuite(owner.code,owner.level,{
+      signal:owner.controller.signal,
+      onProgress(done,total) {
+        if (checking !== owner) return;
+        owner.done = done;
+        const label = $("checkProgress");
+        if (label) label.textContent = `Checking ${done} / ${total}…`;
+      }
+    });
+    if (checking !== owner || code !== owner.code || l !== owner.level || !result) return;
+    checking = null;
+    if (result.fault) {
+      fault = result.fault.line;
+      msg = '<span class="warn">' + result.fault.message + '</span>';
       update();
       return;
     }
-    cost += result.steps;
+    report = {...result,code};
+    const selected = l.tests[reviewCase(report,owner.preferred)];
+    if (test !== selected || !s.done && !s.error) traceCase(selected);
+    if (!report.allPass) {
+      msg = "";
+      update();
+      return;
+    }
+    cue("win");
+    const previous = data.solved[l.i];
+    const old = previous?.legacy ? undefined : previous;
+    const cost = report.steps;
+    data.solved[l.i] = {
+      shortest: size(code) <= (old?.size ?? Infinity) ? code : old.shortest,
+      fastest: cost <= (old?.steps ?? Infinity) ? code : old.fastest,
+      size: Math.min(old?.size ?? Infinity, size(code)),
+      steps: Math.min(old?.steps ?? Infinity, cost),
+    };
+    data.afterWin = true;
+    save();
+    msg = completion();
+    update();
+  } catch (error) {
+    if (checking === owner) checking = null;
+    else if (owner.controller.signal.aborted || code !== owner.code || l !== owner.level) return;
+    console.error(error);
+    msg = '<span class="warn">Could not complete the test suite. Try again.</span>';
+    update();
   }
-  cue("win");
-  const previous = data.solved[l.i];
-  const old = previous?.legacy ? undefined : previous;
-  data.solved[l.i] = {
-    shortest: size(code) <= (old?.size ?? Infinity) ? code : old.shortest,
-    fastest: cost <= (old?.steps ?? Infinity) ? code : old.fastest,
-    size: Math.min(old?.size ?? Infinity, size(code)),
-    steps: Math.min(old?.steps ?? Infinity, cost),
-  };
-  data.afterWin = true;
-  save();
-  msg = completion();
-  update();
 }
 function completion() {
-  return `<button id="score" class="stars" title="Optimization">${stars(l.i)}</button><span class="success">✓ ${l.tests.length} tests</span><button id="next">${!unlocked(nextMission(l)) ? "Mission map" : "Next →"}</button>`;
+  const r = currentReport();
+  if (!r?.allPass) return "";
+  return `<button id="score" class="stars" title="Optimization">${stars(l.i)}</button>${reviewButton(r)}<button id="next">${!unlocked(nextMission(l)) ? "Mission map" : "Next →"}</button>`;
 }
 function commit(next) {
   if (!next.error && next.steps > s.steps) cue(code[s.pc]?.op);
@@ -685,6 +766,7 @@ function tick(time) {
   if (playing) frame = requestAnimationFrame(tick);
 }
 function play() {
+  if (checking) return;
   if (playing) {
     pause();
     update();
@@ -699,6 +781,7 @@ function play() {
   frame = requestAnimationFrame(tick);
 }
 function advance() {
+  if (checking) return;
   pause();
   if (s.done || s.error) reset(test);
   if (!check()) return;
@@ -722,6 +805,7 @@ function stepOver() {
   commit(next);
 }
 function seek(index) {
+  if (checking) return;
   pause();
   motion = null;
   gate.reset();
@@ -736,62 +820,148 @@ function back() {
   seek(trace.index - (motion ? 0 : 1));
 }
 function instant() {
+  if (checking) return;
   reset();
   if (!check()) return;
-  traceCase(test);
-  if (s.done) conclude();
-  else update();
+  conclude();
 }
 function popup(html, atlas = false) {
+  cancelCheck();
   pause();
+  dialog.classList.remove("reviewDialog");
   if (!onTitle) update();
   dialog.classList.toggle("atlas", atlas);
   article.innerHTML = html;
   dialog.showModal();
   dialog.scrollTop = 0;
 }
+const fmt = n => Number(n).toLocaleString("en");
+const escapeText = value => String(value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+const sample = values => {
+  if (!values?.length) return "∅";
+  return values.slice(0,6).map(v=>escapeText(v ?? "·")).join(" ") +
+    (values.length > 6 ? " … (" + values.length + ")" : "");
+};
+function chooseTest(index) {
+  if (!Number.isInteger(index) || !l.tests[index]) return;
+  const r = currentReport(), batch = l.tests[index];
+  dialog.close();
+  reset(batch);
+  if (r) {
+    traceCase(batch);
+    msg = s.done ? completion() : "";
+    update();
+  }
+}
+function testBrowser() {
+  const r = currentReport(), selected = l.tests.indexOf(test), pageSize = 8;
+  let filter = r && !r.allPass ? "failed" : "all";
+  let page = Math.max(0,Math.floor(reviewOrder(r,filter,l.tests.length).indexOf(selected)/pageSize));
+  popup("");
+  dialog.classList.add("reviewDialog");
+  const button = (key,label) => `<button data-review-filter="${key}" aria-pressed="${filter===key}">${label}</button>`;
+  function draw() {
+    const order = reviewOrder(r,filter,l.tests.length);
+    const pages = Math.max(1,Math.ceil(order.length/pageSize));
+    page = Math.max(0,Math.min(pages-1,page));
+    const metrics = r ?
+      `<div class="reportMetrics"><div><strong class="${r.allPass?"passText":"failText"}">${fmt(r.passed)}/${fmt(r.total)}</strong><small>Passed</small></div>
+        <div><strong>${fmt(r.steps)}</strong><small>Steps executed</small></div><div><strong>${size(code)}</strong><small>Blocks</small></div></div>
+        ${l.indexed ? `<div class="reportResources">Rack reads <b>${fmt(r.reads)}</b> · Writes <b>${fmt(r.writes)}</b></div>` : ""}
+        ${s.hasStack || l.ops.includes("CALL") ? `<div class="reportResources">${s.hasStack ? "Max stack " + r.stack : ""}${s.hasStack && l.ops.includes("CALL") ? " · " : ""}${l.ops.includes("CALL") ? "Max call depth " + r.calls : ""}</div>` : ""}` : "";
+    const tabs = `<div class="reportTabs">${button("all","All")}${r?button("failed","Failed ("+(r.total-r.passed)+")")+button("slow","Slowest")+button("hot","Lines"):""}</div>`;
+    let body;
+    if (filter === "hot" && r) {
+      const occupied = code.map((c,i)=>({i,op:c.op,hits:r.hits[i]})).filter(c=>c.op);
+      const ranked = [...occupied].sort((a,b)=>b.hits-a.hits||a.i-b.i);
+      const max = Math.max(1,...ranked.map(c=>c.hits));
+      body = `<div class="reportHeatHeader"><strong>Instruction executions</strong><button id="editorHeat">${heatmap?"Hide":"Show"} heatmap in editor</button></div>
+        <div class="lineStats">${ranked.map(c=>`<button data-review-line="${c.i}" style="--hits:${100*c.hits/max}%" title="Go to line ${pad(c.i+1)}"><span>${pad(c.i+1)} · ${c.op}</span><b>${fmt(c.hits)}</b></button>`).join("")}</div>`;
+    } else {
+      const list = order.slice(page*pageSize,(page+1)*pageSize).map(i=>{
+        const batch = l.tests[i], row = r?.rows[i];
+        return `<button class="caseChoice" data-test-case="${i}" aria-current="${i===selected}">
+          <span class="caseNo">${row ? (row.passed?'<span class="passText">✓</span>':'<span class="failText">×</span>') : ""} ${pad(i+1)}</span>
+          <span class="caseContent">${batch.input.length ? `<span><b>IN</b> ${sample(batch.input)}</span>` : ""}
+          ${batch.cells ? `<span><b>Rack</b> ${sample(batch.cells)}</span>` : ""}
+          ${batch.expected.length || !batch.final ? `<span><b>OUT</b> ${sample(batch.expected)}</span>` : ""}
+          ${batch.final ? `<span><b>GOAL</b> ${sample(batch.final)}</span>` : ""}
+          ${row?.error ? `<em>${escapeText(row.error)}</em>` : ""}</span>
+          ${row ? `<span class="caseCost">${fmt(row.steps)} <small>steps</small></span>` : '<span aria-hidden="true">›</span>'}
+        </button>`;
+      }).join("");
+      body = `<form id="testJump" class="testJump"><button id="testFirst" type="button">First</button><label>Test <input id="testNumber" type="number" inputmode="numeric" min="1" max="${l.tests.length}" step="1" value="${selected+1}" required aria-label="Test number"></label><button type="submit">Go</button><button id="testLast" type="button">Last</button></form>
+        <div class="caseList">${list || '<div class="noCases">No failed tests.</div>'}</div>
+        <div class="reportPages"><button id="reportPrev" aria-label="Previous page" ${page===0?"disabled":""}>‹</button><small>${order.length ? page*pageSize+1 : 0}–${Math.min(order.length,(page+1)*pageSize)} / ${order.length}</small><button id="reportNext" aria-label="Next page" ${page+1>=pages?"disabled":""}>›</button></div>`;
+    }
+    article.innerHTML = `<div class="reportHeading"><small>${pad(l.number)} · ${escapeText(l.name)}</small><h2>${r?"Test report":"Test cases"}</h2></div>${metrics}${tabs}${body}`;
+    article.querySelectorAll("[data-review-filter]").forEach(b=>b.onclick=()=>{
+      filter=b.dataset.reviewFilter;
+      page=0;
+      draw();
+    });
+    if (filter === "hot" && r) {
+      $("editorHeat").onclick = () => {
+        heatmap = !heatmap;
+        dialog.close();
+        update();
+      };
+      article.querySelectorAll("[data-review-line]").forEach(b=>b.onclick=()=>{
+        dialog.close();
+        cursor=Number(b.dataset.reviewLine);
+        render();
+        visible(cursor);
+      });
+    } else {
+      $("testJump").onsubmit=e=>{
+        e.preventDefault();
+        chooseTest($("testNumber").valueAsNumber-1);
+      };
+      $("testFirst").onclick=()=>chooseTest(0);
+      $("testLast").onclick=()=>chooseTest(l.tests.length-1);
+      $("reportPrev").onclick=()=>{page--;draw();};
+      $("reportNext").onclick=()=>{page++;draw();};
+      article.querySelectorAll("[data-test-case]").forEach(b=>b.onclick=()=>chooseTest(Number(b.dataset.testCase)));
+    }
+  }
+  draw();
+}
 function map() {
-  const count = levels.filter((x) => data.solved[x.i]).length;
+  const overview = campaignOverview(data.solved);
   const tracks = wings
-    .map((name, k) => {
-      const group = wingLevels[k];
-      const first = group[0];
-      const missing = missingWings(k, data.solved);
-      const locked = !group.some(unlocked);
-      const here = l.wing === k;
-      const complete = group.filter((x) => data.solved[x.i]).length;
-      const dots = group
-        .map((x) => {
-          const done = !!data.solved[x.i];
-          const revised = data.solved[x.i]?.legacy;
-          const active = unlocked(x);
-          return `<button data-level="${x.i}" aria-label="${pad(x.number)} ${x.name}" title="${x.name}${revised ? " · Revised mission, replay recommended" : ""}" class="${done ? "cleared" : active ? "ready" : ""} ${l === x ? "here" : ""}" ${active ? "" : "disabled"}>
-      <span class="address">${pad(x.number)}${done ? '<strong class="stars">' + stars(x.i) + "</strong>" : ""}</span>
-      <span class="missionName">${x.name}</span></button>`;
-        })
-        .join("");
-      return `<section class="wing ${locked ? "locked" : ""} ${here ? "current" : ""}"><div class="wingName"><span>${name}</span>
-    <small>${locked ? pad(first.number) + " – " + pad(first.number + 5) : complete + " / 6"}</small></div>
-    <div>${missing.length && !group.every(x => data.solved[x.i]) ? '<div class="gate">' + icon("lock") + " Finish " + missing.join(" + ") + "</div>" : ""}
-    ${locked ? "" : '<div class="track">' + dots + "</div>"}</div></section>`;
-    })
-    .join("");
-  popup(
-    `<div class="mapTitle"><div class="mapTools"><button id="home">${icon("home")} Title</button><button data-sound></button><small></small></div>
-  <h2>Mission map <span>${count} / ${levels.length}</span></h2>
-  <progress value="${count}" max="${levels.length}" aria-label="Completed missions"></progress></div><div class="paths">${tracks}</div>`,
-    true,
-  );
-  article.querySelector(".mapTools small").textContent = practice ? "Practice" : guest ? "Guest" : data.name;
-  $("home").onclick = () => {
-    if (guest) location.assign("./");
-    else title();
-  };
+    .map((name,k) => {
+      const group = wingLevels[k], first = group[0];
+      const shown = group.filter(x=>matchesMission(x,data.solved,mapFilter));
+      if (!shown.length) return "";
+      const missing = missingWings(k,data.solved);
+      const locked = !group.some(unlocked), here = l.wing === k;
+      const complete = group.filter(x=>data.solved[x.i]).length;
+      const wingStars = group.reduce((n,x)=>n+starCount(x.i,data.solved[x.i]),0);
+      const dots = shown.map(x => {
+        const done = !!data.solved[x.i], revised = data.solved[x.i]?.legacy, active = unlocked(x);
+        return `<button data-level="${x.i}" aria-label="${pad(x.number)} ${x.name}" title="${x.name}${revised?" · Revised mission, replay recommended":""}" class="${done?"cleared":active?"ready":""} ${l===x?"here":""}" ${active?"":"disabled"}>
+          <span class="address">${pad(x.number)}${done?'<strong class="stars">'+stars(x.i)+"</strong>":""}</span><span class="missionName">${x.name}</span></button>`;
+      }).join("");
+      return `<section class="wing ${locked?"locked":""} ${here?"current":""}"><div class="wingName"><span>${name}</span>
+        <small>${locked?pad(first.number)+" – "+pad(first.number+5):complete+" / 6 · ★ "+wingStars+"/18"}</small></div>
+        <div>${missing.length&&!group.every(x=>data.solved[x.i])?'<div class="gate">'+icon("lock")+" Finish "+missing.join(" + ")+"</div>":""}
+        ${locked?"":'<div class="track '+(mapFilter==="all"?"":"filtered")+'">'+dots+"</div>"}</div></section>`;
+    }).join("");
+  const filter = (key,label)=>`<button data-map-filter="${key}" aria-pressed="${mapFilter===key}">${label}</button>`;
+  popup(`<div class="mapTitle"><div class="mapTools"><button id="home">${icon("home")} Title</button><button data-sound></button><small></small></div>
+    <h2>Mission map <span>${overview.cleared} / ${levels.length} · <strong class="stars">★ ${overview.stars}/${levels.length*3}</strong></span></h2>
+    <progress value="${overview.cleared}" max="${levels.length}" aria-label="Completed missions"></progress>
+    <div class="mapFilters">${filter("all","All")}${filter("next","Next ("+overview.next+")")}${filter("optimize","Optimize ("+overview.optimize+")")}</div></div>
+    <div class="paths">${tracks || (mapFilter==="next"?"<p>All missions cleared.</p>":"<p>No cleared missions need optimization.</p>")}</div>`,true);
+  article.querySelector(".mapTools small").textContent = practice?"Practice":guest?"Guest":data.name;
+  $("home").onclick = ()=>{if(guest)location.assign("./");else title();};
   soundButtons();
-  article.querySelector(".current")?.scrollIntoView({ block: "nearest" });
-  article
-    .querySelectorAll("[data-level]")
-    .forEach((b) => (b.onclick = () => openLevel(+b.dataset.level)));
+  if (mapFilter==="all") article.querySelector(".current")?.scrollIntoView({block:"nearest"});
+  article.querySelectorAll("[data-level]").forEach(b=>b.onclick=()=>openLevel(+b.dataset.level));
+  article.querySelectorAll("[data-map-filter]").forEach(b=>b.onclick=()=>{
+    mapFilter=b.dataset.mapFilter;
+    map();
+  });
 }
 for (const id of [
   "map",
@@ -881,7 +1051,7 @@ $("guide").onclick = () =>
         : "") +
       "<p>When paused, drag the history slider to revisit any recorded step. Resume from there or test instantly to record the full run.</p>" +
       (l.tests.length > 1
-        ? "<p>Use ‹ and › to change tests. Tap the test number for the first example. Edits keep the current test. Winning requires passing them all.</p>"
+        ? "<p>Use ‹ and › to change tests. Tap the test number to browse cases or jump to one. The lightning bolt checks all tests; tap the result count to inspect failures, slow cases and line executions. Edits keep the current test.</p>"
         : "") +
       "<p>× clears a block or closes a blank line. Use the arrows beside Undo to close all gaps. Delete and Backspace act on the row under the pointer.</p>" +
       "<p>Tap an occupied line number to pause before it. Tap again to remove the breakpoint.</p>" +
@@ -934,6 +1104,7 @@ function summary(game) {
   return game.name + " · " + Object.keys(game.solved).length + " / " + levels.length;
 }
 function title() {
+  cancelCheck();
   musicScene("title");
   pause();
   dialog.close();
@@ -961,6 +1132,7 @@ function enter(slot, create = false) {
   data = book.slots[slot];
   if (!data) return;
   book.last = slot;
+  mapFilter = "all";
   const plan = resumePlan(data);
   playLevel(plan.id);
   if (plan.map) {

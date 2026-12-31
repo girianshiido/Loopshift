@@ -1,4 +1,4 @@
-import { rackBanks } from "./rack.js?v=1.1.2";
+import { rackBanks } from "./rack.js?v=1.2.0";
 // States are immutable between steps. Keep a single batch, including any
 // later frames when the player rewinds. Code and test changes start afresh.
 export class Trace {

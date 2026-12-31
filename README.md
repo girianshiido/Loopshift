@@ -1,6 +1,6 @@
 # Loopshift
 
-[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v1.1.2
+[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v1.2.0
 
 A programming puzzle game starring Milo, the last scientist on shift. Build a program by dragging blocks into the editor. Tap a table or line to bind a reference. Run the program, step through it in either direction or use the lightning bolt to check all batches instantly.
 
@@ -17,6 +17,14 @@ Complete all six missions of each prerequisite wing. One star per mission is eno
 | Sequences + Stacks | Procedures |
 | Sequences + Array sorting | Dynamic programming |
 | Array sorting + Search | Permutations, Linked structures |
+
+## Version 1.2.0 — test reports and optimization
+
+- The lightning bolt checks every test, including when some fail. The progress can be cancelled with Reset; editing or changing missions cancels stale work. Only a fully successful suite earns clearance or updates scores.
+- The result button opens the test report. Browse failed, slowest or all cases and inspect any result in the laboratory, with a complete rewindable trace of just that case. Before checking, tap the test number to choose any case directly; First and Last are one-tap shortcuts inside the picker.
+- The Lines tab counts charged executions per instruction across the whole suite, including failing cases. Enable the optional editor heatmap or tap a line to jump to it. The optimization dialog compares the current certified program with personal bests and targets.
+- Mission map filters: All, Next (accessible unfinished missions) and Optimize (cleared missions with stars remaining). Total and wing star counts reflect the same existing score thresholds. The mission catalog, gate rules and save format are unchanged.
+- Suite inspection is cooperative between batches and keeps only compact per-case statistics and line counts, not traces for all cases.
 
 ## Version 1.1.2 — space and audio
 
@@ -71,7 +79,7 @@ Tap a rack cell or its column in memory to toggle a watchpoint. A red dot marks 
 
 After two recorded steps, pause or test instantly to reveal a history slider. Drag it in either direction and resume at any recorded instruction. Back, step, breakpoints and calls share this history. A new test, a reset or an edit starts a new trace. Reviewing a past step preserves earned stars.
 
-Use ‹ and › to browse batches without changing the program or its breakpoints. Tap the test number to return to the example. A failing test stays selected while you edit, undo, reset or step. A successful run must still pass every test. Opening a mission starts with its example.
+Use ‹ and › to browse batches without changing the program or its breakpoints. Tap the test number to browse or select a specific case, including First and Last. A failing test stays selected while you edit, undo, reset or step. A successful run must still pass every test. Opening a mission starts with its example.
 
 ## Editing blank lines
 
