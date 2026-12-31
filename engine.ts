@@ -12,7 +12,9 @@ export type Case = {
   input: Value[];
   expected: Value[];
   cells?: (Value | null)[];
-  final?: Value[];
+  final?: (Value | null)[];
+  free?: boolean;
+  observeOut?: boolean;
   maxWrites?: number;
   maxReads?: number;
   online?: boolean;
@@ -134,14 +136,14 @@ export function step(code: Line[], test: Case, prev: State): State {
   };
   function finish() {
     if (s.frames.length) return fail("Missing RET before the end.");
-    if (s.stack.length) return fail("Empty the stack before finishing.");
+    if (!test.free && s.stack.length) return fail("Empty the stack before finishing.");
     if (test.calls && !s.called) return fail("Use CALL and RET.");
     if (test.calls === "nested" && !s.nested)
       return fail("Call a second routine from the first.");
     if (test.calls === "recursive" && !s.recursed)
       return fail("Call the same routine recursively.");
-    if (s.read !== input.length) return fail("Samples left at IN.");
-    if (s.out.length < expected.length)
+    if (!test.free && s.read !== input.length) return fail("Samples left at IN.");
+    if (!test.observeOut && s.out.length < expected.length)
       return fail("Missing output · expected " + expected[s.out.length] + ".");
     if (test.final) {
       for (const [i, v] of test.final.entries()) {
@@ -233,7 +235,7 @@ export function step(code: Line[], test: Case, prev: State): State {
       s.out = [...s.out, h!];
       s.hand = null;
       s.place = "out";
-      if (expected[prev.out.length] !== h)
+      if (!test.observeOut && expected[prev.out.length] !== h)
         return fail(
           "Expected " +
             (expected[prev.out.length] ?? "no more samples") +

@@ -1,9 +1,11 @@
-import { inspectSuite, reviewOrder, reviewCase, starCount, campaignOverview, matchesMission } from "./review.js?v=1.2.0";
-import { Trace, memoryView, watchHit, BreakpointGate } from "./trace.js?v=1.2.0";
-import { cycleDiagram, routeDiagram } from "./cycles.js?v=1.2.0";
-import { targets } from "./targets.js?v=1.2.0";
-import { grid, erase, put, size, gaps, closeGaps, remapBreakpoints } from "./slots.js?v=1.2.0";
-import { levels, wings, readTree, available, missingWings, wingLevels, missionOrder, nextMission } from "./levels.js?v=1.2.0";
+import { labLevel, labStorage } from "./sandbox.js?v=1.3.0";
+import { setupLab } from "./lab-ui.js?v=1.3.0";
+import { inspectSuite, reviewOrder, reviewCase, starCount, campaignOverview, matchesMission } from "./review.js?v=1.3.0";
+import { Trace, memoryView, watchHit, BreakpointGate } from "./trace.js?v=1.3.0";
+import { cycleDiagram, routeDiagram } from "./cycles.js?v=1.3.0";
+import { targets } from "./targets.js?v=1.3.0";
+import { grid, erase, put, size, gaps, closeGaps, remapBreakpoints } from "./slots.js?v=1.3.0";
+import { levels, wings, readTree, available, missingWings, wingLevels, missionOrder, nextMission } from "./levels.js?v=1.3.0";
 import {
   start,
   step,
@@ -11,21 +13,23 @@ import {
   branches,
   memory,
   writable,
-} from "./engine.js?v=1.2.0";
-import { icon, help } from "./icons.js?v=1.2.0";
-import { display, travel } from "./scene.js?v=1.2.0";
+} from "./engine.js?v=1.3.0";
+import { icon, help } from "./icons.js?v=1.3.0";
+import { display, travel } from "./scene.js?v=1.3.0";
 const $ = (id) => document.getElementById(id);
 const dialog = document.querySelector("dialog"),
   article = document.querySelector("article");
 const pad = (n) => String(n).padStart(2, "0");
-import { campaigns, fresh, imported, exported, resume, resumePlan, recoverDamaged } from "./saves.js?v=1.2.0";
-import { themeFor } from "./soundtrack.js?v=1.2.0";
-import { soundButtons, cue, notice, musicScene, updateGuard } from "./app.js?v=1.2.0";
+import { campaigns, fresh, imported, exported, resume, resumePlan, recoverDamaged } from "./saves.js?v=1.3.0";
+import { themeFor } from "./soundtrack.js?v=1.3.0";
+import { soundButtons, cue, notice, musicScene, updateGuard } from "./app.js?v=1.3.0";
 const params = new URLSearchParams(location.search);
 const practice = params.has("practice");
 const guest = practice || params.has("guest");
 const book = campaigns(() => localStorage);
-let data, onTitle = true;
+let data, onTitle = true, freeLab = false;
+const labStore = labStorage(()=>localStorage);
+let labDraft = null, labSaved = true;
 const unlocked = (l) => available(l, data.solved);
 const breaks = new Set();
 const watched = new Set();
@@ -52,6 +56,13 @@ let report = null, checking = null, heatmap = false;
 const currentReport = () => report?.code === code ? report : null;
 let mapFilter = "all";
 function save() {
+  if (freeLab) {
+    labDraft = {...labDraft,program:code,speed:data.speed,selected:Math.max(0,l.tests.indexOf(test))};
+    const prior=labSaved;
+    labSaved=labStore.persist(labDraft);
+    if(prior!==labSaved) update();
+    return;
+  }
   data.programs[l.i] = code;
   if (!guest) {
     const prior = storage;
@@ -60,7 +71,9 @@ function save() {
   }
 }
 function openLevel(i) {
-  if (!unlocked(levels[i])) return;
+  if (freeLab || !unlocked(levels[i])) return;
+  freeLab=false;
+  setLabMode(false);
   dialog.close();
   cancelCheck();
   report = null;
@@ -87,6 +100,7 @@ function openLevel(i) {
   $("blocks").scrollTop = $("scroll").scrollTop = 0;
   $("cases").hidden = l.tests.length < 2;
   $("cycleToggle").hidden = !l.permutation && !l.linked;
+  $("stackToggle").hidden = true;
   $("memoryToggle").hidden = !l.indexed;
   $("memoryView").replaceChildren();
   delete $("memoryView").dataset.address;
@@ -94,6 +108,78 @@ function openLevel(i) {
   reset(l.tests[0]);
   if (data.solved[l.i]?.legacy) { msg = "Revised mission · replay for updated stars."; update(); }
   save();
+}
+function setLabMode(active) {
+  $("game").classList.toggle("freeLab",active);
+  $("map").innerHTML=icon(active?"home":"map");
+  $("map").title=active?"Title":"Mission map";
+  $("map").setAttribute("aria-label",$("map").title);
+  $("hint").innerHTML=icon(active?"edit":"hint")+(active?"<span>Setup</span>":"");
+  $("hint").title=active?"Experiment setup":"Hint";
+  $("hint").setAttribute("aria-label",$("hint").title);
+  $("size").title=active?"Experiment report":"Optimization";
+  $("size").setAttribute("aria-label",$("size").title);
+  $("test").title=active?"Run all cases instantly":"Test instantly";
+  $("test").setAttribute("aria-label",$("test").title);
+}
+function labView({keepEditor=false}={}) {
+  cancelCheck();
+  pause();
+  dialog.close();
+  freeLab=true; onTitle=false;
+  musicScene("lab");
+  l=labLevel(labDraft.config);
+  report=null; heatmap=false;
+  if(!keepEditor) {
+    data={speed:labDraft.speed,afterWin:false};
+    code=grid(labDraft.program,l.limit);
+    breaks.clear(); watched.clear(); history=[]; future=[]; hover=-1;
+    $("blocks").scrollTop=$("scroll").scrollTop=0;
+  }
+  // The chosen case may have a shorter rack; discard only invalid watchpoints.
+  const selected=l.tests[labDraft.selected]??l.tests[0];
+  for(const i of watched)if(i>=selected.cells.length)watched.delete(i);
+  $("labCanvas").prepend($("stage"));
+  $("title").hidden=true; $("game").hidden=false;
+  setLabMode(true);
+  $("where").textContent="FREE LAB";
+  $("game").querySelector("h1").textContent="Experiment";
+  $("blocks").innerHTML=l.ops.map(op=>block({op},true)).join("");
+  $("cases").hidden=false; // even one case can open its report or setup
+  $("cycleToggle").hidden=true;
+  $("memoryToggle").hidden=false;
+  $("stackToggle").hidden=false;
+  $("memoryView").replaceChildren();
+  delete $("memoryView").dataset.address;
+  setView("lab");
+  reset(selected);
+}
+function enterLab() {
+  if(!labDraft || labSaved) {
+    labDraft=labStore.load();
+    labSaved=!labStore.damaged;
+  }
+  labView();
+}
+function editLab() {
+  popup("");
+  dialog.classList.add("labSetupDialog");
+  const current={...labDraft,program:code,speed:data.speed,selected:Math.max(0,l.tests.indexOf(test))};
+  setupLab(article,current,{
+    apply(config,selected) {
+      labDraft={...current,config,selected};
+      labView({keepEditor:true});
+      save();
+    },
+    backup:()=>download("Loopshift-free-lab.json",JSON.stringify(current)),
+    restore(next) {
+      labDraft=next;
+      labView();
+      labSaved=labStore.persist({...next,program:code},{replaceDamaged:true});
+      update();
+    },
+    damaged:labStore.damaged!==null?()=>download("Loopshift-unreadable-lab.json",labStore.damaged):null
+  });
 }
 const colors = ["#73e6c0", "#ffbc80", "#b8a1fa", "#88c9fc", "#ff94ad"];
 function block(c, palette = false) {
@@ -181,8 +267,8 @@ function registers(active) {
   box.hidden = !l.indexed && !s.hasStack && !procedures;
   $("lab").classList.toggle("indexed", !!l.indexed);
   $("lab").classList.toggle("stackLab", s.hasStack || procedures);
-  $("input").parentElement.hidden = !test.input.length;
-  $("outLabel").textContent = test.final ? "GOAL" : "OUT";
+  $("input").parentElement.hidden = !test.input.length && !freeLab;
+  $("outLabel").textContent = test.final && !freeLab ? "GOAL" : "OUT";
   const meter = $("reads");
   meter.hidden = test.maxReads === undefined;
   if (!meter.hidden) {
@@ -223,7 +309,7 @@ function registers(active) {
     const left = old?.scrollLeft ?? 0, top = old?.scrollTop ?? 0;
     const focus = view.contains(document.activeElement) ? document.activeElement.closest("[data-watch]")?.dataset.watch : null;
     const prior = view.dataset.address;
-    view.innerHTML = memoryView(test.cells, s, trace.frames[trace.index - 1], address, watched);
+    view.innerHTML = memoryView(test.cells, s, trace.frames[trace.index - 1], address, watched, freeLab ? test.final : null);
     const scroll = view.querySelector(".rackScroll");
     scroll.scrollLeft = left;
     scroll.scrollTop = top;
@@ -246,6 +332,18 @@ function registers(active) {
       ? routeDiagram(test, address, s, watched)
       : cycleDiagram(test.cells[0] === null ? test.input : test.cells, address, s);
   }
+  if (freeLab) {
+    const b=$("stackToggle");
+    b.innerHTML=icon("PUSH") + '<span>'+s.stack.length+' · '+s.frames.length+'</span>';
+    b.setAttribute("aria-label",`Inspect stacks: ${s.stack.length} samples, ${s.frames.length} calls`);
+    b.title=b.getAttribute("aria-label");
+    $("memoryToggle").classList.toggle("hasGoal",!!test.final);
+    if(!$("stackView").hidden) {
+      const strip=(label,items,kind)=>`<section class="stackInspect ${kind}"><h3>${label} <small>${items.length}/64</small></h3><div>${items.length?items.map((v,i)=>`<span class="${i===items.length-1?"top":""}">${escapeText(v)}</span>`).join(""):"<em>Empty</em>"}</div></section>`;
+      $("stackView").innerHTML=strip("Data stack",s.stack,"dataStack")+strip("Return stack",s.frames.map(f=>f.resume>=code.length?"End":pad(f.resume+1)),"callStack");
+      for(const row of $("stackView").querySelectorAll(".stackInspect > div"))row.scrollLeft=row.scrollWidth;
+    }
+  } else $("memoryToggle").classList.remove("hasGoal");
   const direct =
     accessing && memory.includes(accessing.op) ? accessing.table : null;
   const groups = Object.keys(l.ram)
@@ -311,6 +409,7 @@ $("space").addEventListener("keydown", e => {
 const views = [
   ["memoryView", "memoryToggle", "Show memory"],
   ["cycles", "cycleToggle", "Show cycles"],
+  ["stackView", "stackToggle", "Inspect stacks"],
 ];
 function setView(id) {
   for (const [view, control, label] of views) {
@@ -335,7 +434,7 @@ function selectCase(delta) {
   const i = delta
     ? (tests.indexOf(test) + delta + tests.length) % tests.length
     : 0;
-  reset(tests[i]);
+  if(freeLab) { chooseTest(i); } else reset(tests[i]);
   const scroll = $("memoryView").querySelector(".rackScroll");
   if (scroll) scroll.scrollTop = scroll.scrollLeft = 0;
 }
@@ -344,12 +443,12 @@ $("nextCase").onclick = () => selectCase(1);
 $("firstCase").onclick = testBrowser;
 function update() {
   const num = l.tests.indexOf(test) + 1;
-  $("firstCase").textContent = "Test " + num;
-  $("firstCase").title = "Test " + num + " of " + l.tests.length + " · Browse tests";
-  $("firstCase").setAttribute("aria-label","Test " + num + " of " + l.tests.length + " · Browse tests");
+  $("firstCase").textContent = (freeLab?"Case ":"Test ") + num;
+  $("firstCase").title = (freeLab?"Case ":"Test ") + num + " of " + l.tests.length + (freeLab?" · Browse cases":" · Browse tests");
+  $("firstCase").setAttribute("aria-label",$("firstCase").title);
   $("cases").classList.toggle("failed", !!s.error);
   for (const id of ["prevCase", "firstCase", "nextCase"])
-    $(id).disabled = !!pending || !!checking;
+    $(id).disabled = !!pending || !!checking || (id!=="firstCase" && l.tests.length<2);
   const active =
     fault >= 0
       ? fault
@@ -408,11 +507,13 @@ function update() {
   $("stop").disabled = !checking && !s.steps && !trace.end && !motion && !s.error && !msg && !pending && gate.stopped !== s;
   $("stop").title = checking ? "Cancel tests" : "Reset";
   $("stop").setAttribute("aria-label",$("stop").title);
-  const token = (x, cls) => '<span class="token ' + cls + '">' + x + "</span>";
+  const token = (x, cls) => '<span class="token ' + cls + '">' + escapeText(x ?? "·") + "</span>";
   $("input").innerHTML = test.input
     .map((v, i) => token(v, i < s.read ? "used" : ""))
-    .join("");
-  $("output").innerHTML = test.final
+    .join("") || (freeLab?"∅":"");
+  $("output").innerHTML = freeLab && test.observeOut
+    ? s.out.map(v=>token(v,"good")).join("") || "∅"
+    : test.final && !freeLab
     ? test.final
         .map((v, i) => token(v, s.ram["@" + i] === v ? "good" : ""))
         .join("")
@@ -463,13 +564,15 @@ function update() {
       s.error +
       "</span>" +
       (test !== l.tests[0] ? '<button id="replay">Replay test</button>' : "");
-  if (checking) content = '<span id="checkProgress" class="checking">Checking ' +
+  if (checking) content = '<span id="checkProgress" class="checking">'+(freeLab?"Running ":"Checking ") +
     checking.done + ' / ' + l.tests.length + '…</span>';
   else if (!playing && !motion && !pending && verified && !content.includes('id="review"')) {
-    if (s.done && !verified.allPass) content = '<span class="success">✓ Test ' + num + '</span>';
+    if (s.done && !verified.allPass && !freeLab) content = '<span class="success">✓ Test ' + num + '</span>';
+    if (freeLab && s.done && !content)content=completion();
     content += reviewButton(verified);
   }
-  if (!storage) content += " Not saved · export your game from Saved games.";
+  if (freeLab&&!labSaved) content += ' <button id="unsavedLab" class="warn">Not saved · Backup</button>';
+  else if (!freeLab&&!storage) content += " Not saved · export your game from Saved games.";
   $("status").innerHTML = content;
   // Status changes resize the scroll area, especially at a watchpoint.
   if (active >= 0) visible(active);
@@ -478,6 +581,7 @@ function update() {
       reset(test);
       play();
     };
+  if ($("unsavedLab")) $("unsavedLab").onclick=editLab;
   if ($("score")) $("score").onclick = scores;
   if ($("review")) $("review").onclick = testBrowser;
   if ($("next"))
@@ -621,6 +725,7 @@ function stars(i) {
   return n ? "★".repeat(n) + "☆".repeat(3-n) : "";
 }
 function scores() {
+  if(freeLab){testBrowser();return;}
   const saved = data.solved[l.i];
   const best = saved?.legacy ? undefined : saved;
   const [lines, steps] = targets[l.i];
@@ -667,7 +772,7 @@ function cancelCheck() {
   msg = "";
 }
 function reviewButton(r) {
-  return `<button id="review" class="${r.allPass ? "passReport" : "failReport"}" title="Inspect test results">${r.allPass ? "✓ " : ""}${r.passed}/${r.total} tests</button>`;
+  return `<button id="review" class="${r.allPass ? "passReport" : "failReport"}" title="Inspect results">${r.allPass ? "✓ " : ""}${r.passed}/${r.total} ${freeLab?"runs":"tests"}</button>`;
 }
 async function conclude() {
   if (checking) return;
@@ -687,7 +792,7 @@ async function conclude() {
         if (checking !== owner) return;
         owner.done = done;
         const label = $("checkProgress");
-        if (label) label.textContent = `Checking ${done} / ${total}…`;
+        if (label) label.textContent = `${owner.level.free?"Running":"Checking"} ${done} / ${total}…`;
       }
     });
     if (checking !== owner || code !== owner.code || l !== owner.level || !result) return;
@@ -701,6 +806,12 @@ async function conclude() {
     report = {...result,code};
     const selected = l.tests[reviewCase(report,owner.preferred)];
     if (test !== selected || !s.done && !s.error) traceCase(selected);
+    if(freeLab) {
+      msg=s.done?completion():"";
+      save();
+      update();
+      return;
+    }
     if (!report.allPass) {
       msg = "";
       update();
@@ -729,6 +840,7 @@ async function conclude() {
   }
 }
 function completion() {
+  if(freeLab)return '<span class="success">✓ Finished · '+s.steps+' steps</span>';
   const r = currentReport();
   if (!r?.allPass) return "";
   return `<button id="score" class="stars" title="Optimization">${stars(l.i)}</button>${reviewButton(r)}<button id="next">${!unlocked(nextMission(l)) ? "Mission map" : "Next →"}</button>`;
@@ -741,8 +853,8 @@ function commit(next) {
   const stopped = gate.check(s,code,breaks);
   if (s.error || (!s.done && (stopped ||
       watchHit(trace.frames[trace.index - 1], s, watched)))) pause();
-  if (s.done) conclude();
-  else update();
+  if (s.done && !freeLab) conclude();
+  else { if(s.done)msg=completion(); update(); }
 }
 function tick(time) {
   if (!playing) return;
@@ -828,7 +940,7 @@ function instant() {
 function popup(html, atlas = false) {
   cancelCheck();
   pause();
-  dialog.classList.remove("reviewDialog");
+  dialog.classList.remove("reviewDialog","labSetupDialog");
   if (!onTitle) update();
   dialog.classList.toggle("atlas", atlas);
   article.innerHTML = html;
@@ -847,6 +959,7 @@ function chooseTest(index) {
   const r = currentReport(), batch = l.tests[index];
   dialog.close();
   reset(batch);
+  if(freeLab)save();
   if (r) {
     traceCase(batch);
     msg = s.done ? completion() : "";
@@ -884,8 +997,9 @@ function testBrowser() {
           <span class="caseNo">${row ? (row.passed?'<span class="passText">✓</span>':'<span class="failText">×</span>') : ""} ${pad(i+1)}</span>
           <span class="caseContent">${batch.input.length ? `<span><b>IN</b> ${sample(batch.input)}</span>` : ""}
           ${batch.cells ? `<span><b>Rack</b> ${sample(batch.cells)}</span>` : ""}
-          ${batch.expected.length || !batch.final ? `<span><b>OUT</b> ${sample(batch.expected)}</span>` : ""}
+          ${freeLab ? (batch.observeOut ? (row ? `<span><b>OUT</b> ${sample(row.actual)}</span>` : "") : `<span><b>OUT goal</b> ${sample(batch.expected)}</span>${row?`<span><b>Actual</b> ${sample(row.actual)}</span>`:""}`) : batch.expected.length || !batch.final ? `<span><b>OUT</b> ${sample(batch.expected)}</span>` : ""}
           ${batch.final ? `<span><b>GOAL</b> ${sample(batch.final)}</span>` : ""}
+          ${freeLab&&row?`<span><b>Rack now</b> ${sample(row.finalRack)}</span>`:""}
           ${row?.error ? `<em>${escapeText(row.error)}</em>` : ""}</span>
           ${row ? `<span class="caseCost">${fmt(row.steps)} <small>steps</small></span>` : '<span aria-hidden="true">›</span>'}
         </button>`;
@@ -894,7 +1008,9 @@ function testBrowser() {
         <div class="caseList">${list || '<div class="noCases">No failed tests.</div>'}</div>
         <div class="reportPages"><button id="reportPrev" aria-label="Previous page" ${page===0?"disabled":""}>‹</button><small>${order.length ? page*pageSize+1 : 0}–${Math.min(order.length,(page+1)*pageSize)} / ${order.length}</small><button id="reportNext" aria-label="Next page" ${page+1>=pages?"disabled":""}>›</button></div>`;
     }
-    article.innerHTML = `<div class="reportHeading"><small>${pad(l.number)} · ${escapeText(l.name)}</small><h2>${r?"Test report":"Test cases"}</h2></div>${metrics}${tabs}${body}`;
+    article.innerHTML = `<div class="reportHeading"><small>${freeLab?"Free lab":pad(l.number)+" · "+escapeText(l.name)}</small><h2>${r?(freeLab?"Experiment report":"Test report"):(freeLab?"Experiment cases":"Test cases")}</h2></div>${metrics}${tabs}${body}${freeLab?'<div class="labReportActions"><button id="setupFromCases" class="restore">Edit cases</button><button id="clearLabCode" title="Clear code (undoable)" '+(size(code)?'':'disabled')+'>Clear code</button></div>':""}`;
+    if($("setupFromCases"))$("setupFromCases").onclick=editLab;
+    if($("clearLabCode"))$("clearLabCode").onclick=()=>{dialog.close();edit(grid([],l.limit));};
     article.querySelectorAll("[data-review-filter]").forEach(b=>b.onclick=()=>{
       filter=b.dataset.reviewFilter;
       page=0;
@@ -927,6 +1043,7 @@ function testBrowser() {
   draw();
 }
 function map() {
+  if(freeLab){title();return;}
   const overview = campaignOverview(data.solved);
   const tracks = wings
     .map((name,k) => {
@@ -1004,7 +1121,7 @@ function treeHint() {
   return `<svg class="treeHint" role="img" aria-label="Prefix tree. Gold marks the next input." viewBox="0 0 ${w} ${bottom + 20}" style="max-width:${w}px"><g stroke="#6688a1" stroke-width="2">${edges.join("")}</g>${nodes.join("")}</svg>`;
 }
 $("hint").onclick = () =>
-  popup(
+  freeLab?editLab():popup(
     "<small>Lab note " +
       pad(l.number) +
       "</small><h2>" +
@@ -1016,7 +1133,9 @@ $("hint").onclick = () =>
   );
 $("guide").onclick = () =>
   popup(
-    (l.linked
+    (freeLab
+      ? "<small>Field guide</small><h2>Free lab</h2><p>Set up one or more independent cases using the pencil. Each run starts with your original IN, registers and rack. Unchecked output and rack goals are observed rather than judged. You may finish with unused inputs or samples on the data stack; every CALL must still return.</p><p><b>LOAD A</b> reads a register; <b>LOAD [A]</b> reads a rack cell. N is read-only and contains the rack length. The data and return stacks can be inspected with the stack button.</p><p><b>Run</b> animates the selected case; the lightning bolt runs all cases and opens an inspectable report from the result button. No stars or campaign progress are awarded.</p>"
+      : l.linked
       ? "<small>Field guide</small><h2>Linked structures</h2><p>Each cell holds the index of the next cell. Start at the first number in IN. Several links may lead to the same cell. A root points to itself.</p><p><b>LOAD [A]</b> then <b>STORE A</b> follows one link. N is the number of cells. Only bracketed operands access the rack.</p><p>Tap the three dots to see the original path. Blue nodes lead into a green cycle. Letters show the current registers. Gold marks the active cell.</p>" +
         (l.readOnlyRack ? "<p>The rack is read-only.</p>" : "")
       : l.dynamic
@@ -1035,7 +1154,7 @@ $("guide").onclick = () =>
           ? "<small>Field guide</small><h2>Indexed memory</h2><p>The numbered cells form a rack. N is the length. Indices run from 0 to N − 1.</p><p><b>LOAD A</b> reads the register. If A holds 2, <b>LOAD [A]</b> reads cell 2 and <b>STORE [A]</b> writes to cell 2. Brackets work with every memory block.</p><p>GOAL shows the required final rack. Green cells already match. OUT means send the results instead.</p>"
           : "<small>Loopshift · Field guide</small><h2>Milo’s first shift</h2><p>The lab robots are on strike. Program Milo to handle each batch.</p><p>Drag to any row, or tap a blank row and then a block. Jumps can target empty rows. Execution skips gaps for free. Choose a table or a line when prompted. Tap a parameter to change it. On touchscreens, swipe to scroll or hold briefly before moving a line. Drag a line out to delete it.</p><p>IN shows the queue. Dashed OUT slots show the target. Solve every batch with the same code.</p>") +
       (s.hasStack
-        ? "<p><b>Stack</b> · The rightmost sample comes off first. Leave the stack empty when you finish. " +
+        ? "<p><b>Stack</b> · The rightmost sample comes off first. " + (freeLab?"You may leave samples on the stack. ":"Leave the stack empty when you finish. ") +
           (l.conditions.includes("EMPTY")
             ? "IF EMPTY checks the stack even with empty paws. "
             : "") +
@@ -1104,6 +1223,11 @@ function summary(game) {
   return game.name + " · " + Object.keys(game.solved).length + " / " + levels.length;
 }
 function title() {
+  if(freeLab&&new URLSearchParams(location.search).has("lab")){
+    const url=new URL(location.href);url.searchParams.delete("lab");
+    try{window.history.replaceState(null,"",url);}catch{}
+  }
+  freeLab=false;
   cancelCheck();
   musicScene("title");
   pause();
@@ -1123,12 +1247,15 @@ function title() {
   $("newGame").hidden = book.free() < 0;
   $("newGame").innerHTML = icon("plus") + "New game";
   $("saves").innerHTML = icon("file") + "Saved games";
-  if (!storage) notice("Not saved on this device. Export your game before leaving.");
+  $("freeLab").innerHTML = icon("edit") + "Free lab";
+  if (!labSaved && labDraft) notice("Free lab was not saved. Reopen it to back up your draft.");
+  else if (!storage) notice("Not saved on this device. Export your game before leaving.");
   else if (book.damaged.some(Boolean)) notice("A saved game needs recovery. Open Saved games.");
 }
 function enter(slot, create = false) {
   if (slot < 0 || slot >= book.slots.length || book.damaged[slot]) return;
   if (create && !book.slots[slot]) book.slots[slot] = fresh(slot);
+  freeLab=false;
   data = book.slots[slot];
   if (!data) return;
   book.last = slot;
@@ -1258,14 +1385,22 @@ function refresh() {
 $("continue").onclick = () => enter(book.last);
 $("newGame").onclick = () => enter(book.free(), true);
 $("saves").onclick = () => manage();
+$("freeLab").onclick=enterLab;
 updateGuard(() => {
+  if(!labSaved&&labDraft) {
+    if(freeLab)update();
+    else notice("Back up the unsaved free lab before updating.");
+    if(!confirm("The free lab is not saved. Reload and discard unsaved changes?"))return false;
+  }
   if (guest) return onTitle || confirm("Reloading will discard this temporary game. Continue?");
   if (!book.isDirty() || book.persist()) return true;
   if (!onTitle) { storage = false; update(); }
   else notice("Export your game before reloading. Storage could not be updated.");
   return false;
 });
-if (guest) {
+if(params.has("lab")){
+  enterLab();
+} else if (guest) {
   data = practice && book.slots[book.last] || fresh(0);
   const entry = missionOrder[Number(params.get("practice")) - 1]?.i;
   playLevel(unlocked(levels[entry]) ? entry : resume(data));

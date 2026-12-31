@@ -1,10 +1,10 @@
 // Change the cache name for every publication, including small fixes.
 const prefix = "loopshift-shell-";
-const version = prefix + "1.2.0-1";
+const version = prefix + "1.3.0-1";
 const shell = [
   "index.html", "ui.css", "game.js", "app.js", "soundtrack.js", "saves.js", "scene.js",
   "engine.js", "levels.js", "cycles.js", "targets.js", "icons.js",
-  "trace.js", "slots.js", "rack.js", "review.js", "lab.webp", "lab.mp3", "title.mp3",
+  "trace.js", "slots.js", "rack.js", "review.js", "sandbox.js", "lab-ui.js", "lab.webp", "lab.mp3", "title.mp3",
   "arithmetic.mp3", "logic.mp3", "sorting.mp3", "memory.mp3", "advanced.mp3", "actions.mp3",
   "manifest.webmanifest", "icon.svg", "icon-180.png", "icon-192.png", "icon-512.png",
 ];

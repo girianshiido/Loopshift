@@ -1,4 +1,4 @@
-import { rackBanks } from "./rack.js?v=1.2.0";
+import { rackBanks } from "./rack.js?v=1.3.0";
 // States are immutable between steps. Keep a single batch, including any
 // later frames when the player rewinds. Code and test changes start afresh.
 export class Trace {
@@ -24,7 +24,7 @@ export class Trace {
   }
 }
 
-export function memoryView(cells, state, previous, active, watched = new Set()) {
+export function memoryView(cells, state, previous, active, watched = new Set(), goal = null) {
   const row = (bank, label, read, style) =>
     `<tr><th scope="row">${label}</th>${bank.map(i =>
       `<td class="${style(i)}" data-watch="${i}">${read(i) ?? "·"}</td>`
@@ -44,6 +44,7 @@ export function memoryView(cells, state, previous, active, watched = new Set()) 
     ${row(bank, "Index", button, mark)}
     ${row(bank, "Start", i => cells[i], mark)}
     ${row(bank, "Now", live, style)}
+    ${goal ? row(bank, "Goal", i=>goal[i], i=>goal[i]===live(i)?"goalMatch":"goalMiss") : ""}
     </tbody></table>`).join("");
   return `<div class="readout"><span>${value}</span> Hand ${state.hand ?? "–"}</div>
     <div class="rackScroll"><div class="rackBanks">${tables}</div></div>`;

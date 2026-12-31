@@ -105,7 +105,7 @@ export function step(code, test, prev) {
     function finish() {
         if (s.frames.length)
             return fail("Missing RET before the end.");
-        if (s.stack.length)
+        if (!test.free && s.stack.length)
             return fail("Empty the stack before finishing.");
         if (test.calls && !s.called)
             return fail("Use CALL and RET.");
@@ -113,9 +113,9 @@ export function step(code, test, prev) {
             return fail("Call a second routine from the first.");
         if (test.calls === "recursive" && !s.recursed)
             return fail("Call the same routine recursively.");
-        if (s.read !== input.length)
+        if (!test.free && s.read !== input.length)
             return fail("Samples left at IN.");
-        if (s.out.length < expected.length)
+        if (!test.observeOut && s.out.length < expected.length)
             return fail("Missing output · expected " + expected[s.out.length] + ".");
         if (test.final) {
             for (const [i, v] of test.final.entries()) {
@@ -202,7 +202,7 @@ export function step(code, test, prev) {
             s.out = [...s.out, h];
             s.hand = null;
             s.place = "out";
-            if (expected[prev.out.length] !== h)
+            if (!test.observeOut && expected[prev.out.length] !== h)
                 return fail("Expected " +
                     (expected[prev.out.length] ?? "no more samples") +
                     ", got " +

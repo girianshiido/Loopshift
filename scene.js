@@ -1,4 +1,4 @@
-import { rackGeometry } from "./rack.js?v=1.2.0";
+import { rackGeometry } from "./rack.js?v=1.3.0";
 const el = (id) => document.getElementById(id);
 const labels = { in: "IN", out: "OUT" };
 const positions = { home: [721, 655], in: [350, 625], out: [1098, 625] };
@@ -216,6 +216,7 @@ export function display(s, input, reset = false) {
     ram = s.ram;
     storageScale = {};
     positions.home = [721,s.ram.N > 8 ? 566 : 655];
+    if (s.ram.N && s.hasStack) positions.stack = positions.home;
     el("benches").innerHTML = s.ram.N
       ? rack(s.ram)
       : entries

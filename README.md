@@ -1,6 +1,6 @@
 # Loopshift
 
-[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v1.2.0
+[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v1.3.0
 
 A programming puzzle game starring Milo, the last scientist on shift. Build a program by dragging blocks into the editor. Tap a table or line to bind a reference. Run the program, step through it in either direction or use the lightning bolt to check all batches instantly.
 
@@ -17,6 +17,14 @@ Complete all six missions of each prerequisite wing. One star per mission is eno
 | Sequences + Stacks | Procedures |
 | Sequences + Array sorting | Dynamic programming |
 | Array sorting + Search | Permutations, Linked structures |
+
+## Version 1.3.0 — free laboratory
+
+Open **Free lab** from the title or use [the direct link](https://girianshiido.github.io/Loopshift/?lab). All 17 instructions are available, independently of campaign progress, with 96 numbered rows. The pencil opens experiment setup: define 1–8 cases with up to 128 inputs, 1–16 rack cells, starting registers A–D shared across cases, read-only memory, optional expected output and final rack, and optional read/write budgets. Use signed safe integers, single A–Z letters, or a dot for empty rack cells/registers. An unchecked output target means observe actual output; a checked empty target means no output is allowed. Rack goals must have the same length as the initial rack. The length N is read-only. Duplicate cases, shuffle or randomize racks, and edit the data without changing your code.
+
+Run animates the selected case; the lightning bolt runs all cases and displays the same detailed report, including actual outputs, current racks, access counts, stack peaks and instruction heatmap. The stack button inspects the data/return stacks, and the memory view shows initial/current/expected cells. Finishing with unused inputs or values on the data stack is allowed in free experiments; CALLs must still return, and normal VM errors and the 4,000-instruction/64-stack limits still apply. No stars or unlocks are awarded. Clear code from the experiment report (undoable).
+
+The free lab automatically saves one draft and its setup separately from the three campaign slots. Setup includes JSON backup/restore. Conflicting or malformed local data is never silently overwritten; export the unreadable draft before replacing it with a valid backup. Reset restores the initial data, not the editor. Editing data or code invalidates execution results.
 
 ## Version 1.2.0 — test reports and optimization
 
