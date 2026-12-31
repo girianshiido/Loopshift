@@ -1,9 +1,9 @@
 // Portable programs use visible 1-based line numbers, never editor IDs or scores.
-import { levels, available } from "./levels.js?v=1.10.0";
-import { cleanAliases, cleanComment, namedOperand, hasRow } from "./annotations.js?v=1.10.0";
-import { branches, usesOperand, validate } from "./engine.js?v=1.10.0";
-import { cleanConfig, labLevel, initialLab } from "./sandbox.js?v=1.10.0";
-import { MAX_NAME, MAX_SOLUTIONS, activeSolution, ensureSolutions, createSolution, renameSolution, saveDraft } from "./solutions.js?v=1.10.0";
+import { levels, available } from "./levels.js?v=1.11.0";
+import { cleanAliases, cleanComment, namedOperand, hasRow } from "./annotations.js?v=1.11.0";
+import { branches, usesOperand, validate } from "./engine.js?v=1.11.0";
+import { cleanConfig, labLevel, initialLab } from "./sandbox.js?v=1.11.0";
+import { MAX_NAME, MAX_SOLUTIONS, activeSolution, ensureSolutions, createSolution, renameSolution, saveDraft } from "./solutions.js?v=1.11.0";
 export const FORMAT="loopshift-program", VERSION=1, MAX_FILE=250000, MAX_LINK=12000;
 const object=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
 const check=(ok,message)=>{if(!ok)throw Error(message);};

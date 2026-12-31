@@ -372,6 +372,29 @@ const s = start(levels[2]);
 step(parse("T O"), levels[2].tests[0], s);
 assert.equal(s.read, 0);
 console.log(levels.length + " missions, " + count + " reference runs passed");
+// These plausible but incomplete programs used to pass EVERY mission case.
+// They now fail exactly because the missing input class is part of the suite.
+for(const [name,guard] of [
+  ["Hamming distance",[{op:"IF",cond:"END"}]],
+  ["Looking glass",[{op:"LOAD",table:"N"},{op:"IF",cond:"ZERO"}]],
+]){
+  const l=levels.find(l=>l.name===name),base=reference(l.i),offset=guard.length;
+  const end=base.length+offset+1;
+  const flawed=[...guard.map((g,i)=>({id:i+1,...g,...(g.op==="IF"?{target:end}:{})})),
+    ...base.map(r=>({...r,id:r.id+offset,...(r.target>0?{target:r.target+offset}:{})})),{id:end,op:""}];
+  assert.equal(validate(flawed,l),undefined);
+  assert(l.tests.slice(0,l.previousCaseCount).every(t=>run(flawed,l,t).done),name);
+  assert(l.tests.slice(l.previousCaseCount).some(t=>!run(flawed,l,t).done),name);
+}
+{
+  const l=levels.find(l=>l.name==="Hailstones"),base=reference(l.i),end=base.length+1;
+  const flawed=[...base.map(r=>r.op==="IF"&&r.cond==="ZERO"&&r.target===1?{...r,target:end}:r),{id:end,op:""}];
+  assert.equal(validate(flawed,l),undefined);
+  assert(l.tests.slice(0,l.previousCaseCount).every(t=>run(flawed,l,t).done));
+  assert(l.tests.slice(l.previousCaseCount).some(t=>!run(flawed,l,t).done));
+}
+console.log("Three formerly accepted incomplete algorithms now rejected (empty words and multi-input Hailstones).");
+
 const rules = {
   ...levels[4],
   limit: 12,
@@ -891,8 +914,8 @@ for (const l of levels.slice(78, 84)) {
     verified++;
   }
 }
-assert.equal(levels[78].tests.length, 510);
-assert.equal(levels[79].tests.length, 255);
+assert.equal(levels[78].previousCaseCount, 510);
+assert.equal(levels[79].previousCaseCount, 255);
 console.log(verified + " dynamic programming answers independently verified.");
 
 const historyTrace = new Trace();
@@ -980,7 +1003,7 @@ for (const l of levels.slice(84, 90)) {
     for (let j = 0; j < t.cells.length; j++) path.push(t.cells[path.at(-1)]);
     const at = path.findIndex((v, k) => path.indexOf(v) !== k);
     const mu = path.indexOf(path[at]);
-    cases.add([t.cells.length, mu, at - mu].join());
+    if(t.cells.length<=8)cases.add([t.cells.length, mu, at - mu].join());
     assert.ok(svg.includes(path.slice(0, at + 1).join(" → ")));
     assert.equal(svg.match(/marker-end=/g).length, at);
     assert.doesNotMatch(svg, /NaN|undefined|Infinity/);
@@ -1067,7 +1090,7 @@ const oldCampaign = {at:43,name:"Pre-audit",speed:4,
     28:{size:27,steps:1740,shortest:oldMedian,fastest:oldMedian},
     43:{size:5,steps:1420,shortest:oldPatch,fastest:oldPatch}}};
 const migrated = imported(exported(oldCampaign),0);
-assert.equal(migrated.revision,5);
+assert.equal(migrated.revision,6);
 assert.equal(migrated.at,43);
 assert.equal(migrated.name,"Pre-audit");
 assert.equal(migrated.speed,4);

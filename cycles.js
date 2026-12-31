@@ -31,10 +31,10 @@ export function cycleDiagram(p, active, state) {
   const rows = Math.ceil(groups.length / columns);
   const width = 640 / columns,
     height = 340 / rows;
-  const r = rows === 1 ? 27 : 21;
   const rings = groups.map((ring, index) => {
-    const ink = inks[index],
+    const ink = inks[index % inks.length],
       n = ring.length;
+    const r = Math.min(rows === 1 ? 27 : 21, Math.max(12, Math.min(height,width)*.18), n>=3 ? (Math.min(height,width)/2-12)*Math.sin(Math.PI/n)*.68 : 27);
     const row = Math.floor(index / columns);
     const count = Math.min(columns, groups.length - row * columns);
     const cx = 320 + ((index % columns) - (count - 1) / 2) * width,
@@ -49,7 +49,7 @@ export function cycleDiagram(p, active, state) {
     });
     const paths = points.map(([x, y], k) => {
       if (n === 1)
-        return `M${x - r} ${y - 6} c-56 -90 ${2 * r + 60} -90 ${2 * r + 4} -4`;
+        return `M${x - r} ${y - 6} c${-1.6*r} ${-3.8*r} ${3.6*r+4} ${-3.8*r} ${2*r+4} -4`;
       const [u, v] = points[(k + 1) % n];
       if (n === 2) {
         const d = k ? -1 : 1;
@@ -96,7 +96,7 @@ export function routeDiagram(test, active, state, watched = new Set()) {
   const count = path.length;
   const pitch = Math.min(115, 546 / Math.max(1, count - 1));
   const x = k => 320 + (k - (count - 1) / 2) * pitch;
-  const y = 116, r = count < 7 ? 32 : 25;
+  const y = 116, r = Math.min(count < 7 ? 32 : 25, (pitch - 12) / 2);
   const last = x(count - 1), loop = x(first);
   const blue = "#83caff", mint = "#72eaca", gold = "#ffbf78";
   const arrows = [blue, mint, gold].map((ink, i) =>
@@ -121,7 +121,7 @@ export function routeDiagram(test, active, state, watched = new Set()) {
     return `<g transform="translate(${x(k)} ${y})" data-watch="${i}" aria-label="Cell ${i}">
       <circle r="${r}" fill="${color}"/>
       <text dy=".35em" font-size="${r + 6}" fill="#082336">${i}</text>
-      <text y="${-r - 18}" font-size="24" fill="#f3f6ff">${pointers.join("")}</text>
+      <text y="${-r - 18}" font-size="${Math.min(24,r+4)}" fill="#f3f6ff">${pointers.join("")}</text>
       ${mark}</g>`;
   });
   const label = [...path, next].join(" → ");

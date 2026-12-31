@@ -1,6 +1,6 @@
 # Loopshift
 
-[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v1.10.0
+[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v1.11.0
 
 A programming puzzle game starring Milo, the last scientist on shift. Build a program by dragging blocks into the editor. Tap a table or line to bind a reference. Run the program, step through it in either direction or use the lightning bolt to check all batches instantly.
 
@@ -19,6 +19,12 @@ Complete all six missions of each prerequisite wing. One star per mission is eno
 | Array sorting + Search | Permutations, Linked structures |
 | Logic + Indexed memory | Strings |
 | Strings | Finite automata |
+
+## Version 1.11.0 — Pedagogical certification
+
+All 102 missions have 363 additional targeted cases (28,275 total). The [mission-by-mission certification matrix](CERTIFICATION.md) records each objective, original and revised test counts, line cap, and regenerated three-star goals in the actual teaching order. Original examples and cases are maintained. The expanded suites cover longer inputs, ties, reset cases, empty words, reversed indices, and larger racks; three previously accepted incomplete programs now fail. High ground and Orderly pairs permit longer alternate strategies without inflating the size-star target. Diagrams adapt to the larger permutations and linked structures.
+
+Revision 6 backs up previous records in the save, recertifies saved best programs against the changed suite, and preserves mission clearance if a record cannot be verified. Valid updated records retain independently earned optimization stars as applicable; obsolete cached test reports are discarded, not compared to the new suite. A previous best can be restored as a separate draft from Optimization when the mission needs recertification. No mission IDs, unlock rules, instruction semantics, music, or hint progression changed.
 
 ## Version 1.10.0 — Progressive hints
 

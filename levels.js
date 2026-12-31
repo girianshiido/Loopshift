@@ -1,3 +1,4 @@
+import {applyCertification} from "./certification.js?v=1.11.0";
 export const wings = [
   "Orientation",
   "Arithmetic",
@@ -545,7 +546,7 @@ level(
 );
 level(
   "Hailstones",
-  "From positive n, send its sequence through 1. Even → n/2, odd → 3n + 1.",
+  "For each positive n, send its sequence through 1. Even → n/2, odd → 3n + 1.",
   22,
   advanced + " HALF",
   { ...B, C: 1 },
@@ -560,7 +561,7 @@ level(
     }
     return seq;
   },
-  "Keep C at 1. HALF rounds down. Double the half and compare with the original to test parity. For odd values compute 3n + 1.",
+  "Keep C at 1. HALF rounds down. Double the half and compare with the original to test parity. For odd values compute 3n + 1. At 1, return to TAKE for the next input.",
 );
 const naturals = range(24);
 level(
@@ -1868,7 +1869,7 @@ for(const a of words(alphabet,3).filter(a=>a.length&&a.length<=16)){
   hammingCases.push(hamming(a,a.slice().reverse()),hamming(a,a.map(v=>v==="A"?"B":v==="B"?"C":"A")));
 }
 hammingCases.push(hamming(chars("ABCDEFGHIJKLMNOP"),chars("ABXDEFGYIJKLMNOZ")));
-symbolic("Hamming distance","IN and the rack contain words of equal length. Send the number of differing positions.",13,
+symbolic("Hamming distance","IN and the rack contain equal-length words, possibly empty. Send the number of differing positions.",13,
   symbolOps+" INC",{A:0,B:0,N:null},["EQ","END"],hammingCases,
   "A is the current rack index. IF EQ [A] compares the next input with the corresponding cell in one read. Count mismatches in B.",
   {indexed:true,readOnlyRack:true});
@@ -1891,7 +1892,7 @@ for(const a of words(alphabet,6,36).filter(a=>a.length&&a.length<=16)){
   if(a.length<=8)palindromes.push(palindrome([...a,...a.slice().reverse()]));
 }
 palindromes.push(palindrome(chars("ABCDEFGHIJKLMNOP")),palindrome(chars("ABCCBAABBAABCCBA")));
-symbolic("Looking glass","Send 1 if the rack word is a palindrome, otherwise 0. Inspect each pair only once.",23,
+symbolic("Looking glass","Send 1 if the rack word is a palindrome (empty included), otherwise 0. Inspect each pair only once.",23,
   "LOAD STORE SUB INC DEC IF JUMP SEND",{A:0,B:0,C:null,D:1,N:null},["EQ","NEG","ZERO","POS"],
   palindromes,"Set B to N − 1. Compare the letters at A and B; move inward until the indices meet or cross. EQ [B] avoids storing a second letter.",
   {indexed:true,readOnlyRack:true});
@@ -1945,6 +1946,10 @@ symbolic("Universal automaton","Run the 3-state machine in the rack on IN bits. 
   "The first six cells are transitions: cell 2q+b gives the next state for bit b at state q. Cells 6, 7, 8 give the accepting flags for states 0, 1, 2. Compute the address, LOAD it, and save the new state. At END read the flag at 6+q.",
   {indexed:true,readOnlyRack:true,automaton:true,dfaTable:true});
 
+// Preserve the original teaching examples and add adversarial certification cases.
+applyCertification(levels);
+// Allow alternate comparison programs without making the size star automatic.
+for (const [name,limit] of [["High ground",13],["Orderly pairs",17]]) levels.find(l=>l.name===name).limit=limit;
 // Stable mission IDs retain save keys; display numbers and navigation use
 // a separate teaching order. The order arrays contain original 1-based IDs.
 const revisedOrders = {

@@ -1,8 +1,8 @@
-import { cleanHintProgress } from "./hints.js?v=1.10.0";
-import { cleanAliases, cleanComment } from "./annotations.js?v=1.10.0";
-import { levels, available, missionOrder, revisionIds, newGoalIds, wingLevels } from "./levels.js?v=1.10.0";
-import { MAX_SOLUTIONS, MAX_NAME, bestResult } from "./solutions.js?v=1.10.0";
-import { run } from "./engine.js?v=1.10.0";
+import { cleanHintProgress } from "./hints.js?v=1.11.0";
+import { cleanAliases, cleanComment } from "./annotations.js?v=1.11.0";
+import { levels, available, missionOrder, revisionIds, newGoalIds, wingLevels } from "./levels.js?v=1.11.0";
+import { MAX_SOLUTIONS, MAX_NAME, bestResult } from "./solutions.js?v=1.11.0";
+import { run } from "./engine.js?v=1.11.0";
 
 const revised = new Set(revisionIds), newGoal = new Set(newGoalIds);
 // Validate archived code against the original mission, not a new palette/cap.
@@ -36,7 +36,7 @@ const previousRules = {
 const key = "loopshift-campaigns";
 const legacy = "loopshift-v1";
 export const fresh = (slot) => ({
-  revision: 5, archive: {}, solutions: {}, hintProgress: {}, at: 0, afterWin: false, speed: 1, programs: {}, solved: {}, name: "Milo " + (slot + 1),
+  revision: 6, archive: {}, certificationArchive: {}, solutions: {}, hintProgress: {}, at: 0, afterWin: false, speed: 1, programs: {}, solved: {}, name: "Milo " + (slot + 1),
 });
 export function resumePlan(game) {
   const current = levels[game.at];
@@ -123,10 +123,36 @@ function recertify(record, l) {
   }
   return best ?? inherited;
 }
+function recertifyExpanded(record,l,revision) {
+  const historical={size:record.size,steps:record.steps,legacy:true};
+  if(record.legacy)return historical;
+  let best;
+  const equivalent=JSON.stringify(record.shortest)===JSON.stringify(record.fastest);
+  for(const key of ["shortest","fastest"]){
+    const rows=record[key];
+    if(!rows)continue;
+    const known=revision===5&&(key==="fastest"||equivalent);
+    let steps=known?record.steps:0,passed=true;
+    for(const t of known?l.tests.slice(l.previousCaseCount):l.tests){
+      const r=run(rows,l,t);
+      if(!r.done){passed=false;break;}
+      steps+=r.steps;
+    }
+    if(!passed)continue;
+    const size=rows.filter(c=>c.op).length,aliases=record[key+"Aliases"];
+    if(!best) best={size,steps,shortest:rows,fastest:rows,...(aliases?{shortestAliases:aliases,fastestAliases:aliases}:{})};
+    else{
+      if(size<best.size){best.size=size;best.shortest=rows;delete best.shortestAliases;if(aliases)best.shortestAliases=aliases;}
+      if(steps<=best.steps){best.steps=steps;best.fastest=rows;delete best.fastestAliases;if(aliases)best.fastestAliases=aliases;}
+    }
+    if(equivalent&&key==="shortest"&&JSON.stringify(record.shortestAliases)===JSON.stringify(record.fastestAliases))break;
+  }
+  return best??historical;
+}
 function clean(source, slot) {
   check(object(source) && object(source.programs) && object(source.solved));
   check(integer(source.at) && source.at < levels.length);
-  check([undefined,2,3,4,5].includes(source.revision));
+  check([undefined,2,3,4,5,6].includes(source.revision));
   const old = source.revision === undefined;
   const game = fresh(slot);
   game.at = source.at;
@@ -149,7 +175,13 @@ function clean(source, slot) {
       const prior = score(record,previousRules[k]);
       (game.archive[k] ??= {}).record = prior;
       game.solved[k] = recertify(prior,levels[k]);
-    } else game.solved[k] = score(record,levels[k],!old && revised.has(+k));
+    } else {
+      const prior=score(record,levels[k],!old&&(source.revision===6||revised.has(+k)));
+      if(source.revision!==6&&!prior.legacy){
+        game.certificationArchive[k]=prior;
+        game.solved[k]=recertifyExpanded(prior,levels[k],source.revision);
+      }else game.solved[k]=prior;
+    }
   }
   if (!old && source.archive !== undefined) {
     check(object(source.archive));
@@ -161,7 +193,14 @@ function clean(source, slot) {
       game.archive[k] = archive;
     }
   }
-  if ([3,4,5].includes(source.revision) && source.solutions !== undefined) {
+  if(source.revision===6&&source.certificationArchive!==undefined){
+    check(object(source.certificationArchive));
+    for(const [k,entry] of Object.entries(source.certificationArchive)){
+      check(integer(+k)&&String(+k)===k&&levels[k]);
+      game.certificationArchive[k]=score(entry,levels[k],true);
+    }
+  }
+  if ([3,4,5,6].includes(source.revision) && source.solutions !== undefined) {
     check(object(source.solutions));
     for (const [k,book] of Object.entries(source.solutions)) {
       check(integer(+k) && String(+k) === k && levels[k] && Object.hasOwn(game.programs,k));
@@ -181,7 +220,7 @@ function clean(source, slot) {
         if(entry.id === book.active) check(entry.rows === undefined);
         else cleanEntry.rows=program(entry.rows,l);
         if(result !== undefined) {
-          check(object(result) && result.total===l.tests.length && integer(result.passed) && result.passed<=result.total);
+          check(object(result) && (result.total===l.tests.length || source.revision!==6&&result.total===l.previousCaseCount) && integer(result.passed) && result.passed<=result.total);
           cleanEntry.result={passed:result.passed,total:result.total};
           for(const field of ["steps","reads","writes"]) if(result[field] !== undefined) {
             check(integer(result[field]));
@@ -192,6 +231,14 @@ function clean(source, slot) {
         // Old cached certifications may therefore describe another draft.
         // Records themselves came from execution and remain intact.
         const rows=entry.id===book.active?game.programs[k]:cleanEntry.rows;
+        if(source.revision!==6 && result){
+          // Recompute previously certified drafts on the expanded suite when
+          // their exact old metrics are unavailable; invalidate partial reports.
+          if(result.total!==l.tests.length){
+            const verified=bestResult(rows,l,game.solved[k]);
+            if(verified)cleanEntry.result=verified;else delete cleanEntry.result;
+          }
+        }
         if(source.revision<5 && result && rows.some(r=>r.op==="IF"&&r.cond==="EQ")){
           const verified=bestResult(rows,l,game.solved[k]);
           if(verified)cleanEntry.result=verified;else delete cleanEntry.result;
@@ -219,25 +266,26 @@ export const exported = game => JSON.stringify({format:"loopshift-1", game});
 
 // A broken record must not prevent the remaining campaigns from loading.
 export function recoverDamaged(raw, slot) {
-  if (!object(raw) || ![undefined,2,3,4,5].includes(raw.revision)) return null;
+  if (!object(raw) || ![undefined,2,3,4,5,6].includes(raw.revision)) return null;
   const base = {...raw, at:integer(raw.at) && raw.at < levels.length ? raw.at : 0,
-    programs:{}, solved:{}, archive:{}, solutions:{}, afterWin:false};
+    programs:{}, solved:{}, archive:{}, certificationArchive:{}, solutions:{}, afterWin:false};
   const game = clean(base,slot);
   let kept = 0, lost = 0;
-  for (const field of ["programs","solved","archive"]) {
-    if (!object(raw[field])) { if (raw[field] !== undefined || field !== "archive") lost++; continue; }
+  for (const field of ["programs","solved","archive","certificationArchive"]) {
+    if (!object(raw[field])) { if (raw[field] !== undefined || !["archive","certificationArchive"].includes(field)) lost++; continue; }
     for (const [k,value] of Object.entries(raw[field])) {
       try {
         const part = clean({...base,[field]:{[k]:value}},slot);
         Object.assign(game.programs,part.programs);
         Object.assign(game.solved,part.solved);
+        Object.assign(game.certificationArchive,part.certificationArchive);
         for (const [id,entry] of Object.entries(part.archive))
           Object.assign(game.archive[id] ??= {},entry);
         kept++;
       } catch { lost++; }
     }
   }
-  if([3,4,5].includes(raw.revision) && raw.solutions!==undefined) {
+  if([3,4,5,6].includes(raw.revision) && raw.solutions!==undefined) {
     if(!object(raw.solutions)) lost++;
     else for(const [k,value] of Object.entries(raw.solutions)) {
       try {

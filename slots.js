@@ -1,4 +1,4 @@
-import { hasRow } from "./annotations.js?v=1.10.0";
+import { hasRow } from "./annotations.js?v=1.11.0";
 // A row has an identity before it has an instruction. Extend old compact saves
 // without changing any existing IDs or references.
 export function grid(saved, limit) {

@@ -1,7 +1,7 @@
 // Run both immutable drafts on precisely the same cases and VM. The benchmark
 // never modifies the editor, saves, certification, breakpoints or scene.
-import {inspectSuite} from "./review.js?v=1.10.0";
-import {size} from "./slots.js?v=1.10.0";
+import {inspectSuite} from "./review.js?v=1.11.0";
+import {size} from "./slots.js?v=1.11.0";
 
 export const metrics={
   steps:{label:"Steps",cost:true},

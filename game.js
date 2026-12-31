@@ -1,19 +1,19 @@
-import { hintsFor,hintTitles,hintCount,revealedHints,revealHint } from "./hints.js?v=1.10.0";
-import { applyRoomTheme,roomTheme,styleText,emblem } from "./themes.js?v=1.10.0";
-import { encodeProgram, parseProgram, importCapacity, addImportedSolution, importedExperiment } from "./exchange.js?v=1.10.0";
-import { setupExport, setupImport, setupPreview } from "./exchange-ui.js?v=1.10.0";
-import { setupComparison } from "./compare-ui.js?v=1.10.0";
-import { snapshotProgram } from "./compare.js?v=1.10.0";
-import { ALIAS_LIMIT, COMMENT_LIMIT, cleanAliases, withComment, namedOperand, hasRow, sameExecution } from "./annotations.js?v=1.10.0";
-import { MAX_SOLUTIONS, MAX_NAME, ensureSolutions, activeSolution, solutionGrid, solutionRows, solutionSize, saveDraft, recordResult, selectSolution, createSolution, duplicateSolution, renameSolution, deleteSolution, restoreBest } from "./solutions.js?v=1.10.0";
-import { labLevel, labStorage } from "./sandbox.js?v=1.10.0";
-import { setupLab } from "./lab-ui.js?v=1.10.0";
-import { inspectSuite, reviewOrder, reviewCase, starCount, campaignOverview, matchesMission } from "./review.js?v=1.10.0";
-import { Trace, memoryView, watchHit, BreakpointGate } from "./trace.js?v=1.10.0";
-import { cycleDiagram, routeDiagram } from "./cycles.js?v=1.10.0";
-import { targets } from "./targets.js?v=1.10.0";
-import { grid, erase, put, size, gaps, closeGaps, remapBreakpoints } from "./slots.js?v=1.10.0";
-import { levels, wings, readTree, available, missingWings, wingLevels, missionOrder, nextMission } from "./levels.js?v=1.10.0";
+import { hintsFor,hintTitles,hintCount,revealedHints,revealHint } from "./hints.js?v=1.11.0";
+import { applyRoomTheme,roomTheme,styleText,emblem } from "./themes.js?v=1.11.0";
+import { encodeProgram, parseProgram, importCapacity, addImportedSolution, importedExperiment } from "./exchange.js?v=1.11.0";
+import { setupExport, setupImport, setupPreview } from "./exchange-ui.js?v=1.11.0";
+import { setupComparison } from "./compare-ui.js?v=1.11.0";
+import { snapshotProgram } from "./compare.js?v=1.11.0";
+import { ALIAS_LIMIT, COMMENT_LIMIT, cleanAliases, withComment, namedOperand, hasRow, sameExecution } from "./annotations.js?v=1.11.0";
+import { MAX_SOLUTIONS, MAX_NAME, ensureSolutions, activeSolution, solutionGrid, solutionRows, solutionSize, saveDraft, recordResult, selectSolution, createSolution, duplicateSolution, renameSolution, deleteSolution, restoreBest } from "./solutions.js?v=1.11.0";
+import { labLevel, labStorage } from "./sandbox.js?v=1.11.0";
+import { setupLab } from "./lab-ui.js?v=1.11.0";
+import { inspectSuite, reviewOrder, reviewCase, starCount, campaignOverview, matchesMission } from "./review.js?v=1.11.0";
+import { Trace, memoryView, watchHit, BreakpointGate } from "./trace.js?v=1.11.0";
+import { cycleDiagram, routeDiagram } from "./cycles.js?v=1.11.0";
+import { targets } from "./targets.js?v=1.11.0";
+import { grid, erase, put, size, gaps, closeGaps, remapBreakpoints } from "./slots.js?v=1.11.0";
+import { levels, wings, readTree, available, missingWings, wingLevels, missionOrder, nextMission } from "./levels.js?v=1.11.0";
 import {
   start,
   step,
@@ -21,16 +21,16 @@ import {
   branches,
   usesOperand,
   writable,
-} from "./engine.js?v=1.10.0";
-import { icon, help } from "./icons.js?v=1.10.0";
-import { display, travel } from "./scene.js?v=1.10.0";
+} from "./engine.js?v=1.11.0";
+import { icon, help } from "./icons.js?v=1.11.0";
+import { display, travel } from "./scene.js?v=1.11.0";
 const $ = (id) => document.getElementById(id);
 const dialog = document.querySelector("dialog"),
   article = document.querySelector("article");
 const pad = (n) => String(n).padStart(2, "0");
-import { campaigns, fresh, imported, exported, resume, resumePlan, recoverDamaged } from "./saves.js?v=1.10.0";
-import { themeFor } from "./soundtrack.js?v=1.10.0";
-import { soundButtons, cue, notice, musicScene, updateGuard } from "./app.js?v=1.10.0";
+import { campaigns, fresh, imported, exported, resume, resumePlan, recoverDamaged } from "./saves.js?v=1.11.0";
+import { themeFor } from "./soundtrack.js?v=1.11.0";
+import { soundButtons, cue, notice, musicScene, updateGuard } from "./app.js?v=1.11.0";
 const params = new URLSearchParams(location.search);
 const practice = params.has("practice");
 const guest = practice || params.has("guest");
@@ -793,7 +793,7 @@ function scores() {
   const best = saved?.legacy ? undefined : saved;
   const [lines, steps] = targets[l.i];
   const checked = currentReport();
-  const book=ensureSolutions(data,l),active = activeSolution(book);
+  const book=ensureSolutions(data,l),active = activeSolution(book), prior=data.certificationArchive?.[l.i];
   popup(`<small>Optimization · ${pad(l.number)}</small><h2>${l.name} <strong class="stars">${stars(l.i)}</strong></h2>
  <p>${saved?.legacy ? "Cleared in an earlier version. Replay to earn the updated optimization stars. Your previous program is preserved in the exported save." : "One star for solving the mission. Earn the other two independently, even with different programs."}</p>
  <table><thead><tr><th></th><th>Goal</th><th>Best</th><th>Current</th></tr></thead><tbody>
@@ -806,10 +806,16 @@ function scores() {
      (k) =>
        '<button class="restore" data-best="' + k + '">Open ' + k + "</button>",
    )
-   .join("")}`);
+   .join("")}
+ ${saved?.legacy&&prior?["shortest","fastest"].filter(k=>prior[k]).map(k=>'<button class="restore" data-prior="'+k+'">Open previous '+k+'</button>').join(""):""}`);
   $("manageSolutions").onclick=solutions;
   if($("compareScores"))$("compareScores").onclick=openComparison;
   if ($("reviewScores")) $("reviewScores").onclick = testBrowser;
+  article.querySelectorAll("[data-prior]").forEach(b=>b.onclick=()=>{
+    const k=b.dataset.prior, prior=data.certificationArchive[l.i];
+    if(createSolution(data,l,{rows:prior[k],name:"Previous "+k,aliases:prior[k+"Aliases"]}))switchEditor();
+    else solutions("All solution slots are occupied. Free one to restore this record.");
+  });
   article.querySelectorAll("[data-best]").forEach(
     (b) =>
       (b.onclick = () => {

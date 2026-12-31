@@ -103,7 +103,7 @@ saveDraft(campaign,eqMission,changed);assert.equal(activeSolution(book).result,u
 activeSolution(book).result={passed:eqMission.tests.length,total:eqMission.tests.length,steps:certified.steps};
 campaign.revision=4;
 const migrated=imported(exported(campaign),0);
-assert.equal(migrated.revision,5);assert(!activeSolution(migrated.solutions[eqMission.i]).result);
+assert.equal(migrated.revision,6);assert(!activeSolution(migrated.solutions[eqMission.i]).result);
 assert.equal(migrated.solved[eqMission.i].steps,certified.steps);
 assert(sameCode(migrated.programs[eqMission.i],changed));
 campaign.programs[eqMission.i]=good;

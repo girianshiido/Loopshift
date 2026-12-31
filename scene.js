@@ -1,4 +1,4 @@
-import { rackGeometry } from "./rack.js?v=1.10.0";
+import { rackGeometry } from "./rack.js?v=1.11.0";
 const el = (id) => document.getElementById(id);
 const labels = { in: "IN", out: "OUT" };
 const positions = { home: [721, 655], in: [350, 625], out: [1098, 625] };
@@ -216,8 +216,8 @@ export function display(s, input, reset = false) {
     ram = s.ram;
     storageScale = {};
     positions.home = [721,s.ram.N > 8 ? 566 : 655];
-    if (s.ram.N && s.hasStack) positions.stack = positions.home;
-    el("benches").innerHTML = s.ram.N
+    if (Number.isInteger(s.ram.N) && s.hasStack) positions.stack = positions.home;
+    el("benches").innerHTML = Number.isInteger(s.ram.N)
       ? rack(s.ram)
       : entries
           .map(([key, v], i) =>
@@ -238,7 +238,7 @@ export function travel(s, next, line) {
   const distance = Math.hypot(tx - x, ty - y);
   if (tx !== x) facing = Math.sign(tx - x);
   const atTable =
-    (!s.ram.N || line.indirect) &&
+    (!Number.isInteger(s.ram.N) || line.indirect) &&
     (Object.hasOwn(s.ram, next.place) || next.place === "stack") &&
     !["IF", "JUMP", "REPEAT", "CALL", "RET"].includes(op) &&
     !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -250,7 +250,7 @@ export function travel(s, next, line) {
         : 680
       : ["JUMP", "REPEAT", "IF", "CALL", "RET"].includes(op)
         ? 260
-        : s.ram.N && !["TAKE", "SEND"].includes(op)
+        : Number.isInteger(s.ram.N) && !["TAKE", "SEND"].includes(op)
           ? 290
           : 410;
   return {
