@@ -193,6 +193,19 @@ Revision 6 archives historical scores and programs; recalculates valid records a
 | 101 Divisible by three | Read a binary word (most significant bit first). Send 1 if its value is divisible by 3, otherwise 0. Empty means zero. | 547 | +4 | 551 | 20 | 16 | 16852 |
 | 102 Universal automaton | Run the 3-state machine in the rack on IN bits. Start at state 0; send its final acceptance flag. One read per bit, plus one final read. | 570 | +8 | 578 | 18 | 15 | 40988 |
 
+## Master lab (added in 1.12.0)
+
+The original 102 suites above are unchanged; the following four synthesis missions add 846 batches. Independent checks use sorted runs, explicit histogram counts, graph connectivity by DFS, and memoized top-down edit distance, in addition to the actual block programs run by the VM.
+
+| Mission | Learning objective | Cases | Line cap | Size star | Step star |
+|---|---|---:|---:|---:|---:|
+| 103 Two become one | Merge two sorted runs with a linear rack-read budget | 185 | 36 | 28 | 21552 |
+| 104 The popular choice | Find a mode via an indexed histogram; break ties by smallest value | 187 | 29 | 25 | 34895 |
+| 105 Link the labs | Maintain connected components through union and a shared root routine | 183 | 28 | 20 | 62162 |
+| 106 Signal restored | Compute minimum edit distance using one mutable dynamic-programming row | 291 | 55 | 48 | 173662 |
+
+Totals: **106 missions · 29,121 batches · 318 reachable stars**.
+
 ## Limitations
 
 Passing a finite suite cannot prove program correctness on every possible input. The adversarial tests, reference runs and independent exhaustive checks establish meaningful evidence, not formal verification or human playtest difficulty. Real-device and player testing remain separate release milestones.

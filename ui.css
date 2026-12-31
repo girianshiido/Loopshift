@@ -2597,3 +2597,34 @@ dialog.hintDialog { width:min(94vw,560px); padding:1.2rem; overflow:auto; }
   .hintStages button { font-size:.72rem; }
   .hintCard { padding:.65rem; }
 }
+
+/* Master lab and campaign ending. No additional downloads or game geometry. */
+.masterWing { border:1px solid #ac925766 !important; border-radius:12px; padding:.7em .5em; margin-top:.4em; background:linear-gradient(110deg,#b79d4912,#203a480c); }
+.masterWing .wingBadge { background:#7e65343d; }
+.masterWing .track:not(.filtered) { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.masterWing .gate { color:#e4cf9c; }
+#stage[data-wing-theme="master"] #wingLight { background:radial-gradient(ellipse at 50% 18%,#ffdc855c,transparent 58%),radial-gradient(ellipse at 50% 85%,#ffe4a018,transparent 58%); }
+#stage[data-wing-theme="master"] #wingPlaque { box-shadow:0 0 16px #f4d49388; }
+.careerButton { color:#ffe49a !important; border-color:#ac9257 !important; }
+dialog.finaleDialog { width:min(94vw,560px); max-height:94dvh; padding:1.1rem; overflow:auto; text-align:center; }
+.finaleDialog #close { z-index:2; background:#142c3ce0; }
+.endingScene { height:clamp(128px,29dvh,230px); position:relative; isolation:isolate; overflow:hidden; border-radius:12px; border:1px solid #ad945a80; background:linear-gradient(0deg,#172e3c88,#142d3c15),url("lab.webp") center 48%/cover; }
+.endingLight { position:absolute; inset:0; background:radial-gradient(ellipse at 64% 30%,#ffe3967a,transparent 62%); animation:endingGlow 1.4s ease-out both; }
+#finaleMilo { position:absolute; left:16%; bottom:6%; width:42%; height:86%; overflow:visible; transform-origin:50% 95%; animation:miloCelebrate 1.25s .1s ease-in-out both; filter:drop-shadow(0 5px 3px #16263160); }
+.endingMedal { position:absolute; display:grid;place-items:center; width:clamp(66px,12dvh,116px); aspect-ratio:1; right:19%; top:20%; border:4px solid #fff0b5; border-radius:50%; background:radial-gradient(circle at 35% 20%,#fff5c3,#d6a64c 77%); box-shadow:0 0 24px #ffda7cbb,inset 0 0 0 3px #9f722b; color:#644a2a; font-size:clamp(38px,7dvh,75px); line-height:1; animation:medalArrive .85s .25s cubic-bezier(.18,.8,.24,1.18) both; }
+.endingSparks i { position:absolute; left:72%; top:42%; width:7px; height:7px; background:#fff3bc; border-radius:2px; opacity:0; transform:rotate(calc(var(--spark)*45deg)) translateX(36px); animation:endingSpark 1s calc(.55s + var(--spark)*.035s) ease-out both; }
+.ending h2 { color:#ffe49a; margin:.58em 0 .2em; }
+.endingLine { margin:.25em auto .75em; color:#d5e7ee; line-height:1.35; }
+.careerStats { margin:.65em 0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45rem; }
+.careerStats div { background:#0b2433; border:1px solid #304c58; border-radius:10px; padding:.6em .4em; }
+.careerStats dt { color:#adcad8; font-size:.8rem; }
+.careerStats dd { margin:.2em 0 0; color:#f1f8f6; font-size:1.25rem;font-weight:750;font-variant-numeric:tabular-nums; }
+.careerStats dd.stars { color:#ffd080; }
+.endingLegacy { color:#ddc8a4; font-size:.8rem; margin:.6em 0; }
+.endingActions { display:flex; justify-content:center; flex-wrap:wrap; gap:.5rem; }
+@keyframes endingGlow { from { opacity:.15; } to { opacity:1; } }
+@keyframes miloCelebrate { 0%,100% {transform:translateY(0)} 30%,65% {transform:translateY(-13%) rotate(-5deg)} 47% {transform:translateY(0) rotate(3deg)} }
+@keyframes medalArrive { from { transform:translateY(-25%) scale(.6);opacity:0 } to { transform:none;opacity:1 } }
+@keyframes endingSpark { 0% { opacity:0; transform:rotate(calc(var(--spark)*45deg)) translateX(30px) scale(.5); } 25% { opacity:1 } 100% { opacity:0; transform:rotate(calc(var(--spark)*45deg)) translateX(88px) scale(.2); } }
+@media(prefers-reduced-motion:reduce) { .endingLight,#finaleMilo,.endingMedal,.endingSparks i { animation:none; } .endingSparks { display:none; } }
+@media(max-height:500px) { .endingScene { height:115px; } .careerStats { grid-template-columns:repeat(4,minmax(0,1fr)); gap:.25rem; } .careerStats dt { font-size:.68rem; } .careerStats dd { font-size:1rem; } .ending h2 { margin:.25em 0; } }

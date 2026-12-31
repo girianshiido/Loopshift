@@ -297,6 +297,127 @@ const symbolicPrograms = [
     STORE C
     LOAD [C]
     SEND`,
+  `TAKE
+    STORE B
+    STORE C
+    loop: LOAD A
+    SUB C
+    IF ZERO drainRight
+    LOAD B
+    SUB N
+    IF ZERO left
+    LOAD [A]
+    STORE D
+    SUB [B]
+    IF POS right
+    LOAD D
+    JUMP sendLeft
+    left: LOAD [A]
+    sendLeft: SEND
+    INC A
+    JUMP loop
+    right: LOAD [B]
+    SEND
+    INC B
+    JUMP loop
+    drainRight: LOAD B
+    SUB N
+    IF ZERO done
+    JUMP right
+    done: TAKE`,
+  `loop: IF END init
+    TAKE
+    STORE A
+    INC [A]
+    JUMP loop
+    init: LOAD A
+    SUB A
+    STORE A
+    scan: LOAD [A]
+    STORE D
+    SUB B
+    IF POS update
+    advance: INC A
+    SUB N
+    IF ZERO output
+    JUMP scan
+    update: LOAD D
+    STORE B
+    LOAD A
+    STORE C
+    JUMP advance
+    output: LOAD C
+    SEND
+    LOAD B
+    SEND`,
+  `LOAD N
+    STORE C
+    loop: TAKE
+    CALL find
+    STORE B
+    TAKE
+    CALL find
+    IF EQ B report
+    STORE A
+    LOAD B
+    STORE [A]
+    DEC C
+    report: LOAD C
+    SEND
+    JUMP loop
+    find: STORE A
+    LOAD [A]
+    IF EQ A found
+    JUMP find
+    found: RET`,
+  `input: IF END output
+    TAKE
+    STORE B
+    LOAD A
+    SUB A
+    STORE A
+    LOAD [A]
+    STORE C
+    INC [A]
+    letter: INC A
+    SUB N
+    IF ZERO input
+    LOAD [A]
+    IF EQ B diagonal
+    INC C
+    diagonal: INC A
+    LOAD [A]
+    STORE D
+    INC D
+    LOAD C
+    SUB D
+    IF POS upper
+    LOAD C
+    JUMP write
+    upper: LOAD D
+    write: STORE [A]
+    DEC D
+    DEC A
+    DEC A
+    LOAD [A]
+    STORE C
+    INC C
+    INC A
+    INC A
+    LOAD [A]
+    SUB C
+    IF POS left
+    next: LOAD D
+    STORE C
+    JUMP letter
+    left: LOAD C
+    STORE [A]
+    JUMP next
+    output: LOAD N
+    STORE A
+    DEC A
+    LOAD [A]
+    SEND`,
 ];
 function assemble(source) {
   const labels = new Map(), rows = source.split("\n").map(line=>line.trim()).filter(Boolean);
@@ -672,8 +793,8 @@ assert.deepEqual(snapshots[0].stack, []);
 assert.deepEqual(snapshots[0].frames, []);
 for (let k = 1; k < snapshots.length; k++)
   assert.deepEqual(step(procedure, expression, snapshots[k - 1]), snapshots[k]);
-assert.equal(missionOrder.length, 102);
-assert.equal(new Set(missionOrder.map(l=>l.i)).size,102);
+assert.equal(missionOrder.length, 106);
+assert.equal(new Set(missionOrder.map(l=>l.i)).size,106);
 assert.deepEqual(wingLevels[6].map(l=>l.i+1),[38,39,37,40,42,41]);
 assert.deepEqual(wingLevels[7].map(l=>l.i+1),[43,44,47,45,46,48]);
 assert.deepEqual(wingLevels[8].map(l=>l.i+1),[51,49,53,50,52,54]);
@@ -1242,7 +1363,7 @@ assert.deepEqual(rackBanks(16).map(bank=>bank.length),[8,8]);
 console.log("Responsive rack banks, addresses, transfers and inspector watchpoints passed.");
 
 // Review uses precisely the same interpreter and score counters. Check
-// all 102 reference solutions over their entire test suites.
+// all 106 reference solutions over their entire test suites.
 import { inspectSuite, profileBatch, reviewOrder, reviewCase, starCount, campaignOverview, matchesMission } from "./review.js";
 let profiled = 0;
 for (const l of levels) {
@@ -1297,6 +1418,6 @@ for (const l of levels) {
   assert(matchesMission(wingLevels[0][0],solved,"optimize"));
   assert(matchesMission(wingLevels[0][1],solved,"next"));
   for (const l of levels) solved[l.i]={size:targets[l.i][0],steps:targets[l.i][1]};
-  assert.deepEqual(campaignOverview(solved),{cleared:102,stars:306,mastered:102,next:0,optimize:0});
+  assert.deepEqual(campaignOverview(solved),{cleared:106,stars:318,mastered:106,next:0,optimize:0});
 }
 console.log(profiled + " profiled reference batches, matching scores, failure navigation, cancellation and campaign filters passed.");

@@ -1,4 +1,5 @@
-import {applyCertification} from "./certification.js?v=1.11.0";
+import {coreMissionCount,finalWing,finalMissions} from "./finale-levels.js?v=1.12.0";
+import {applyCertification} from "./certification.js?v=1.12.0";
 export const wings = [
   "Orientation",
   "Arithmetic",
@@ -17,6 +18,7 @@ export const wings = [
   "Linked structures",
   "Strings",
   "Finite automata",
+  finalWing,
 ];
 export const levels = [];
 const io = "TAKE SEND",
@@ -1950,6 +1952,8 @@ symbolic("Universal automaton","Run the 3-state machine in the rack on IN bits. 
 applyCertification(levels);
 // Allow alternate comparison programs without making the size star automatic.
 for (const [name,limit] of [["High ground",13],["Orderly pairs",17]]) levels.find(l=>l.name===name).limit=limit;
+// The master lab follows the whole core curriculum, with stable IDs.
+for(const mission of finalMissions) levels.push({...mission,i:levels.length,wing:wings.length-1,ops:mission.ops.split(" "),finale:true});
 // Stable mission IDs retain save keys; display numbers and navigation use
 // a separate teaching order. The order arrays contain original 1-based IDs.
 const revisedOrders = {
@@ -1958,7 +1962,7 @@ const revisedOrders = {
   8: [51,49,53,50,52,54],
 };
 export const wingLevels = wings.map((_, w) =>
-  (revisedOrders[w] ?? range(6).map(n => 6*w+n)).map(n=>levels[n-1]));
+  w === wings.length-1 ? levels.slice(coreMissionCount) : (revisedOrders[w] ?? range(6).map(n => 6*w+n)).map(n=>levels[n-1]));
 export const missionOrder = wingLevels.flat();
 export const nextMission = l => wingLevels[l.wing][l.position+1];
 export const revisionIds = [14,15,18,19,21,23,24,29,31,32,33,35,36,37,38,41,43,44,47,53,59,70,71,72].map(n=>n-1);
@@ -1982,11 +1986,12 @@ const after = {
   "Linked structures": [8,11],
   Strings: [2,7],
   "Finite automata": [15],
+  [finalWing]: range(wings.length-1).map(n=>n-1),
 };
 for (const group of wingLevels) for (const [position,l] of group.entries()) {
   l.position = position;
   l.number = l.wing*6+position+1;
-  l.requires = position ? [group[position-1].i] : after[wings[l.wing]].map(w=>wingLevels[w].at(-1).i);
+  l.requires = position ? [group[position-1].i] : after[wings[l.wing]].flatMap(w=>l.finale?wingLevels[w].map(x=>x.i):[wingLevels[w].at(-1).i]);
 }
 export function missingWings(wing, solved) {
   return after[wings[wing]]

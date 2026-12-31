@@ -1,6 +1,6 @@
-import { start, step, validate } from "./engine.js?v=1.11.0";
-import { missionOrder, available } from "./levels.js?v=1.11.0";
-import { targets } from "./targets.js?v=1.11.0";
+import { start, step, validate } from "./engine.js?v=1.12.0";
+import { missionOrder, available } from "./levels.js?v=1.12.0";
+import { targets } from "./targets.js?v=1.12.0";
 
 export function starCount(i, record) {
   if (!record) return 0;
@@ -19,6 +19,22 @@ export function campaignOverview(solved) {
     result.optimize += Number(n > 0 && n < 3);
   }
   return result;
+}
+
+// Completion is derived from earned clearances, not stored as a second
+// potentially inconsistent save flag. Historical clearances still count.
+export const campaignComplete = solved=>missionOrder.every(l=>!!solved[l.i]);
+export function careerSummary(solved) {
+  const overview=campaignOverview(solved);
+  let certified=0,compact=0,fast=0;
+  for(const l of missionOrder){
+    const r=solved[l.i];
+    if(!r||r.legacy)continue;
+    certified++;
+    compact+=Number(r.size<=targets[l.i][0]);
+    fast+=Number(r.steps<=targets[l.i][1]);
+  }
+  return {...overview,certified,compact,fast,legacy:overview.cleared-certified,complete:campaignComplete(solved)};
 }
 
 export function matchesMission(l,solved,filter) {

@@ -20,6 +20,7 @@ export const branchStyles=Object.freeze({
   "Linked structures":style("linked","#ffb8cb","#eaa1bd","#714a60",-13,.67,.98,13,"linked","M5 7a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm14 7a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM5 23a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8 5l8 5m0 3-8 6"),
   "Strings":style("strings","#ffc2e4","#e8a4d6","#704d70",-8,.69,.985,14,"strings","M2 9h20v7H2zM8 9v7m8-7v7M4 14l1-3 1 3m4-3h4m-4 3h4m4-3v3h2","left"),
   "Finite automata":style("automata","#c7bcff","#a59af4","#554c79",8,.66,.94,15,"automata","M5 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm14 8a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM9 8l7 5m-3 0 3 0-1-3M5 4V2h5v3"),
+  "Master lab":style("master","#ffe49a","#ffe0a2","#69513c",-20,.88,1.055,-1,"master","M12 2l9 5v10l-9 5-9-5V7zM7 12l3 3 7-7"),
 });
 export const neutralStyle=style("free","#86dfd3","#c6e7cb","#365450",0,1,1,-1,"wave","M3 12h18");
 export const titleStyle=style("title","#75e5c4","#f6c982","#365450",0,1,1,-1,"wave","M3 12h18");
@@ -125,6 +126,13 @@ export function drawMonitor(ctx,theme,t=0){
       arrow(42,43,65,29);arrow(90,29,116,43);arrow(100,51,55,51);
       [[30,51],[78,22],[128,51]].forEach(([x,y],i)=>dot(x,y,12,i===phase%3));
       ctx.strokeStyle=theme.accent;ctx.lineWidth=2;ctx.beginPath();ctx.arc(128,51,16,0,TAU);ctx.stroke();break;
+    case "master": {
+      // Four research stations converge on a single golden core.
+      const pts=[[30,24],[130,24],[30,72],[130,72]];
+      pts.forEach(([x,y],i)=>{curve([[x,y],[80,48]],theme.accent+"88",2);dot(x,y,8,phase%5>=i);});
+      dot(80,48,15,phase%5===4);
+      curve([[73,48],[78,53],[88,43]],"#102936",3);break;
+    }
     default:
       curve(Array.from({length:65},(_,i)=>[i*2.5,48+23*Math.sin(i*.31+t*1.9)]));break;
   }

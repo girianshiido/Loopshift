@@ -1,6 +1,6 @@
-import { decodeProgram, parseProgram, listing, shareLink, MAX_FILE } from "./exchange.js?v=1.11.0";
-import { size } from "./slots.js?v=1.11.0";
-import { icon } from "./icons.js?v=1.11.0";
+import { decodeProgram, parseProgram, listing, shareLink, MAX_FILE } from "./exchange.js?v=1.12.0";
+import { size } from "./slots.js?v=1.12.0";
+import { icon } from "./icons.js?v=1.12.0";
 const button=(id,label,picture="")=>'<button type="button" id="'+id+'">'+(picture?icon(picture):"")+label+'</button>';
 const $=(article,id)=>article.querySelector("#"+id);
 function error(article,message){article.querySelector(".exchangeStatus").textContent=message;}

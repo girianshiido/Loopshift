@@ -1,12 +1,12 @@
 # Loopshift
 
-[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v1.11.0
+[Play Loopshift](https://girianshiido.github.io/Loopshift/) · English · v1.12.0
 
 A programming puzzle game starring Milo, the last scientist on shift. Build a program by dragging blocks into the editor. Tap a table or line to bind a reference. Run the program, step through it in either direction or use the lightning bolt to check all batches instantly.
 
 ## Campaign
 
-Complete all six missions of each prerequisite wing. One star per mission is enough. The map shows the remaining requirements. Previously solved missions can always be replayed.
+Complete every mission of each prerequisite wing. One star per mission is enough. The map shows the remaining requirements. Previously solved missions can always be replayed.
 
 | Finish | Opens |
 | --- | --- |
@@ -19,6 +19,22 @@ Complete all six missions of each prerequisite wing. One star per mission is eno
 | Array sorting + Search | Permutations, Linked structures |
 | Logic + Indexed memory | Strings |
 | Strings | Finite automata |
+| All 17 research wings | Master lab |
+
+## Version 1.12.0 — The final shift
+
+The **Master lab** opens only after all 102 research missions are cleared. Four sequential synthesis challenges bring the campaign to **106 missions**, **318 stars**, **318 progressive hints**, and **29,121 deterministic test batches**. The seven original music themes remain in use; the Master lab has its own golden lighting, badge and animated monitor.
+
+| Mission | Synthesis | Cases | Line cap | Size target |
+| --- | --- | ---: | ---: | ---: |
+| 103 Two become one | Two-pointer merge of sorted runs, including empty runs and duplicates | 185 | 36 | 28 |
+| 104 The popular choice | Indirect histogram and deterministic mode selection | 187 | 29 | 25 |
+| 105 Link the labs | Disjoint-set union, shared root lookup and component count | 183 | 28 | 20 |
+| 106 Signal restored | Levenshtein distance, one-row dynamic programming with mixed letter/number memory | 291 | 55 | 48 |
+
+The final four have independently checked output oracles, hand-picked boundary cases and attainable three-star targets. The merge has a linear read budget; the histogram has a linear access/write budget; network merges are limited to one parent write per successful union. Correct programs are not required to match the reference code. No new instruction, machine rule or core mission has changed.
+
+Finishing the campaign triggers a short animated epilogue with Milo and a live career summary (missions, stars, size and speed records). The map retains a **Finale · Career** entry, so the ending is always replayable. Players can keep optimizing solved missions or enter Free lab. Completion is derived from existing save records, including legacy clearances, so there is no separate completion flag or save migration. Older saves retain their 102 mission IDs, programs, stars, archives and hint progress.
 
 ## Version 1.11.0 — Pedagogical certification
 

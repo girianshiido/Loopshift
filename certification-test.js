@@ -12,7 +12,7 @@ const instructions=(str)=>str.split(" ").map((token,i)=>{
   return {id:i+1,op:names[op],...("SL-".includes(op)?{table:v}:{}),...(op==="N"?{cond:"NEG",target:+v}:op==="J"?{target:+v}:{})};
 });
 let added=0;
-for(const l of missionOrder){
+for(const l of missionOrder.filter(l=>!l.finale)){
   assert(l.certificationCases>0,l.name);
   assert.equal(l.certificationCases,l.tests.length-l.previousCaseCount);
   added+=l.certificationCases;

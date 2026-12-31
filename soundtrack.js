@@ -30,6 +30,7 @@ export const branchThemes = {
   "Finite automata": "logic",
   "Permutations": "advanced",
   "Dynamic programming": "advanced",
+  "Master lab": "advanced",
 };
 export const playlists = {
   title: ["title"],

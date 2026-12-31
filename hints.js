@@ -409,6 +409,22 @@ const notes = {
   "Universal automaton": [
     "The rack describes a machine rather than a fixed word. Keep just the current state; let the rack decide how it changes.",
     "Use the supplied transition table to find the address of the next state for each bit. Make exactly one lookup per bit, replacing the current state. At end of input, use the state's acceptance address for the single final lookup."
+  ],
+  "Two become one": [
+    "Both runs are already sorted. Which two values could be the next smallest?",
+    "Keep a pointer in each run. Compare only the two current values, send the smaller and advance its pointer. A run can be empty, so test its bound before reading. Once one run ends, copy the rest of the other."
+  ],
+  "The popular choice": [
+    "The input values are also valid rack addresses. You need not sort or store the entire stream.",
+    "Use each value as an index into a zero-initialized frequency table. After counting, scan the table in ascending index order. Change your winner only for a strictly greater frequency, preserving the smallest index when tied."
+  ],
+  "Link the labs": [
+    "Two labs need not be directly linked to belong to the same group. How can one index represent an entire connected component?",
+    "Maintain a forest of parent pointers. A root points to itself. For every new connection, find both roots using the same routine. Only different roots require a parent update and reduce the component count."
+  ],
+  "Signal restored": [
+    "Consider the last operation needed to transform one prefix into another. There are three possibilities, with different costs.",
+    "Let d(i,j) be the edit distance between the first i IN letters and the first j rack letters. It is the minimum of d(i−1,j)+1, d(i,j−1)+1 and d(i−1,j−1)+[letters differ]. Update one row in place, keeping the old diagonal separately."
   ]
 };
 

@@ -1,8 +1,8 @@
-import { cleanHintProgress } from "./hints.js?v=1.11.0";
-import { cleanAliases, cleanComment } from "./annotations.js?v=1.11.0";
-import { levels, available, missionOrder, revisionIds, newGoalIds, wingLevels } from "./levels.js?v=1.11.0";
-import { MAX_SOLUTIONS, MAX_NAME, bestResult } from "./solutions.js?v=1.11.0";
-import { run } from "./engine.js?v=1.11.0";
+import { cleanHintProgress } from "./hints.js?v=1.12.0";
+import { cleanAliases, cleanComment } from "./annotations.js?v=1.12.0";
+import { levels, available, missionOrder, revisionIds, newGoalIds, wingLevels } from "./levels.js?v=1.12.0";
+import { MAX_SOLUTIONS, MAX_NAME, bestResult } from "./solutions.js?v=1.12.0";
+import { run } from "./engine.js?v=1.12.0";
 
 const revised = new Set(revisionIds), newGoal = new Set(newGoalIds);
 // Validate archived code against the original mission, not a new palette/cap.
@@ -44,7 +44,11 @@ export function resumePlan(game) {
     if (game.afterWin && game.solved[current.i] && !game.solved[current.i].legacy) {
       const next = wingLevels[current.wing].slice(current.position + 1)
         .find(l => !game.solved[l.i] && available(l, game.solved));
-      return next ? {id:next.i,map:false} : {id:current.i,map:true};
+      const master=wingLevels.at(-1)[0];
+      // The completed original campaign leads straight into the new finale.
+      const finalEntry=!current.finale&&!game.solved[master.i]&&available(master,game.solved)?master:null;
+      const destination=next??finalEntry;
+      return destination ? {id:destination.i,map:false} : {id:current.i,map:true};
     }
     return {id:current.i,map:false};
   }

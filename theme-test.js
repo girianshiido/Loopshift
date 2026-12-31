@@ -4,11 +4,11 @@ import {wings} from "./levels.js";
 import {branchStyles,neutralStyle,titleStyle,roomTheme,themeProperties,styleText,emblem,drawMonitor,applyRoomTheme} from "./themes.js";
 const keys=Object.keys(branchStyles);
 assert.deepEqual(keys,wings,"Every campaign wing has one theme in the same order.");
-assert.equal(new Set(keys.map(k=>branchStyles[k].id)).size,17);
-assert.equal(new Set(keys.map(k=>branchStyles[k].accent)).size,17);
-assert.equal(new Set(keys.map(k=>branchStyles[k].monitor)).size,17);
-assert.equal(new Set(keys.map(k=>branchStyles[k].path)).size,17);
-assert.deepEqual(keys.slice(1).map(k=>branchStyles[k].sprite),Array.from({length:16},(_,i)=>i));
+assert.equal(new Set(keys.map(k=>branchStyles[k].id)).size,18);
+assert.equal(new Set(keys.map(k=>branchStyles[k].accent)).size,18);
+assert.equal(new Set(keys.map(k=>branchStyles[k].monitor)).size,18);
+assert.equal(new Set(keys.map(k=>branchStyles[k].path)).size,18);
+assert.deepEqual(keys.slice(1,-1).map(k=>branchStyles[k].sprite),Array.from({length:16},(_,i)=>i));
 assert.equal(roomTheme("title"),titleStyle);
 assert.equal(roomTheme("free"),neutralStyle);
 assert.equal(roomTheme("unknown"),neutralStyle);
@@ -65,4 +65,4 @@ for(const name of [...wings,"free","title",...wings.slice().reverse(),"title"]){
   assert.equal(get("wingPlaque").innerHTML,emblem(theme));
 }
 delete globalThis.matchMedia;
-console.log("17 independent room themes, 16 sprite cells, animation drawing, reduced motion and title/free-lab reset passed.");
+console.log("18 independent room themes, 16 sprite cells, animation drawing, reduced motion and title/free-lab reset passed.");

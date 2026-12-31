@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { Soundtrack, tracks, playlists, themeFor, branchThemes, sealLoop } from "./soundtrack.js";
 import { wings } from "./levels.js";
 assert.equal(Object.keys(tracks).length,7);
-assert.equal(Object.keys(branchThemes).length,17);
+assert.equal(Object.keys(branchThemes).length,18);
 assert.deepEqual(new Set(wings.map(themeFor)), new Set(Object.keys(tracks).filter(k=>k!=="title")));
 for (const name of wings) assert.ok(Object.hasOwn(branchThemes,name));
 for (const [group, list] of Object.entries(playlists)) {
@@ -153,4 +153,4 @@ assert(pending.get("sorting.mp3").signal.aborted);
 release("sorting"); await flush();
 assert.equal(soundtrack.candidate,null,"hidden/muted page releases preparation");
 assert.equal(soundtrack.active.scene,"logic","keep playing phrase for resume");
-console.log("17 branch themes, 7 tracks, decoded seam repair, single-flight decodes, two-buffer crossfades, cancellation and rotation passed.");
+console.log("18 branch themes, 7 tracks, decoded seam repair, single-flight decodes, two-buffer crossfades, cancellation and rotation passed.");

@@ -1,19 +1,19 @@
-import { hintsFor,hintTitles,hintCount,revealedHints,revealHint } from "./hints.js?v=1.11.0";
-import { applyRoomTheme,roomTheme,styleText,emblem } from "./themes.js?v=1.11.0";
-import { encodeProgram, parseProgram, importCapacity, addImportedSolution, importedExperiment } from "./exchange.js?v=1.11.0";
-import { setupExport, setupImport, setupPreview } from "./exchange-ui.js?v=1.11.0";
-import { setupComparison } from "./compare-ui.js?v=1.11.0";
-import { snapshotProgram } from "./compare.js?v=1.11.0";
-import { ALIAS_LIMIT, COMMENT_LIMIT, cleanAliases, withComment, namedOperand, hasRow, sameExecution } from "./annotations.js?v=1.11.0";
-import { MAX_SOLUTIONS, MAX_NAME, ensureSolutions, activeSolution, solutionGrid, solutionRows, solutionSize, saveDraft, recordResult, selectSolution, createSolution, duplicateSolution, renameSolution, deleteSolution, restoreBest } from "./solutions.js?v=1.11.0";
-import { labLevel, labStorage } from "./sandbox.js?v=1.11.0";
-import { setupLab } from "./lab-ui.js?v=1.11.0";
-import { inspectSuite, reviewOrder, reviewCase, starCount, campaignOverview, matchesMission } from "./review.js?v=1.11.0";
-import { Trace, memoryView, watchHit, BreakpointGate } from "./trace.js?v=1.11.0";
-import { cycleDiagram, routeDiagram } from "./cycles.js?v=1.11.0";
-import { targets } from "./targets.js?v=1.11.0";
-import { grid, erase, put, size, gaps, closeGaps, remapBreakpoints } from "./slots.js?v=1.11.0";
-import { levels, wings, readTree, available, missingWings, wingLevels, missionOrder, nextMission } from "./levels.js?v=1.11.0";
+import { hintsFor,hintTitles,hintCount,revealedHints,revealHint } from "./hints.js?v=1.12.0";
+import { applyRoomTheme,roomTheme,styleText,emblem } from "./themes.js?v=1.12.0";
+import { encodeProgram, parseProgram, importCapacity, addImportedSolution, importedExperiment } from "./exchange.js?v=1.12.0";
+import { setupExport, setupImport, setupPreview } from "./exchange-ui.js?v=1.12.0";
+import { setupComparison } from "./compare-ui.js?v=1.12.0";
+import { snapshotProgram } from "./compare.js?v=1.12.0";
+import { ALIAS_LIMIT, COMMENT_LIMIT, cleanAliases, withComment, namedOperand, hasRow, sameExecution } from "./annotations.js?v=1.12.0";
+import { MAX_SOLUTIONS, MAX_NAME, ensureSolutions, activeSolution, solutionGrid, solutionRows, solutionSize, saveDraft, recordResult, selectSolution, createSolution, duplicateSolution, renameSolution, deleteSolution, restoreBest } from "./solutions.js?v=1.12.0";
+import { labLevel, labStorage } from "./sandbox.js?v=1.12.0";
+import { setupLab } from "./lab-ui.js?v=1.12.0";
+import { inspectSuite, reviewOrder, reviewCase, starCount, campaignOverview, matchesMission, campaignComplete, careerSummary } from "./review.js?v=1.12.0";
+import { Trace, memoryView, watchHit, BreakpointGate } from "./trace.js?v=1.12.0";
+import { cycleDiagram, routeDiagram } from "./cycles.js?v=1.12.0";
+import { targets } from "./targets.js?v=1.12.0";
+import { grid, erase, put, size, gaps, closeGaps, remapBreakpoints } from "./slots.js?v=1.12.0";
+import { levels, wings, readTree, available, missingWings, wingLevels, missionOrder, nextMission } from "./levels.js?v=1.12.0";
 import {
   start,
   step,
@@ -21,16 +21,16 @@ import {
   branches,
   usesOperand,
   writable,
-} from "./engine.js?v=1.11.0";
-import { icon, help } from "./icons.js?v=1.11.0";
-import { display, travel } from "./scene.js?v=1.11.0";
+} from "./engine.js?v=1.12.0";
+import { icon, help } from "./icons.js?v=1.12.0";
+import { display, travel } from "./scene.js?v=1.12.0";
 const $ = (id) => document.getElementById(id);
 const dialog = document.querySelector("dialog"),
   article = document.querySelector("article");
 const pad = (n) => String(n).padStart(2, "0");
-import { campaigns, fresh, imported, exported, resume, resumePlan, recoverDamaged } from "./saves.js?v=1.11.0";
-import { themeFor } from "./soundtrack.js?v=1.11.0";
-import { soundButtons, cue, notice, musicScene, updateGuard } from "./app.js?v=1.11.0";
+import { campaigns, fresh, imported, exported, resume, resumePlan, recoverDamaged } from "./saves.js?v=1.12.0";
+import { themeFor } from "./soundtrack.js?v=1.12.0";
+import { soundButtons, cue, notice, musicScene, updateGuard } from "./app.js?v=1.12.0";
 const params = new URLSearchParams(location.search);
 const practice = params.has("practice");
 const guest = practice || params.has("guest");
@@ -613,7 +613,12 @@ function update() {
   if ($("score")) $("score").onclick = scores;
   if ($("review")) $("review").onclick = testBrowser;
   if ($("next"))
-    $("next").onclick = () => (!unlocked(nextMission(l)) ? map() : openLevel(nextMission(l).i));
+    $("next").onclick = () => {
+      const route=completionRoute();
+      if(route.finale) showFinale();
+      else if(route.level) openLevel(route.level.i);
+      else map();
+    };
 }
 function pause() {
   playing = false;
@@ -892,6 +897,7 @@ async function conclude() {
       return;
     }
     cue("win");
+    const wasComplete = campaignComplete(data.solved);
     const previous = data.solved[l.i];
     const old = previous?.legacy ? undefined : previous;
     const cost = report.steps;
@@ -907,6 +913,7 @@ async function conclude() {
     save();
     msg = completion();
     update();
+    if(!wasComplete && campaignComplete(data.solved)) showFinale();
   } catch (error) {
     if (checking === owner) checking = null;
     else if (owner.controller.signal.aborted || code !== owner.code || l !== owner.level) return;
@@ -915,11 +922,19 @@ async function conclude() {
     update();
   }
 }
+function completionRoute(){
+  if(l.finale && campaignComplete(data.solved))return {label:"Finale",finale:true};
+  const next=nextMission(l);
+  if(unlocked(next))return {label:"Next →",level:next};
+  const master=wingLevels.at(-1)[0];
+  if(!l.finale&&!data.solved[master.i]&&unlocked(master))return {label:"Master lab →",level:master};
+  return {label:"Mission map"};
+}
 function completion() {
   if(freeLab)return '<span class="success">✓ Finished · '+s.steps+' steps</span>';
   const r = currentReport();
   if (!r?.allPass) return "";
-  return `<button id="score" class="stars" title="Optimization">${stars(l.i)}</button>${reviewButton(r)}<button id="next">${!unlocked(nextMission(l)) ? "Mission map" : "Next →"}</button>`;
+  return `<button id="score" class="stars" title="Optimization">${stars(l.i)}</button>${reviewButton(r)}<button id="next">${completionRoute().label}</button>`;
 }
 function commit(next) {
   if (!next.error && next.steps > s.steps) cue(code[s.pc]?.op);
@@ -1017,7 +1032,7 @@ function popup(html, atlas = false) {
   cancelComparison();
   cancelCheck();
   pause();
-  dialog.classList.remove("reviewDialog","labSetupDialog","solutionsDialog","annotationsDialog","comparisonDialog","exchangeDialog","hintDialog");
+  dialog.classList.remove("reviewDialog","labSetupDialog","solutionsDialog","annotationsDialog","comparisonDialog","exchangeDialog","hintDialog","finaleDialog");
   if (!onTitle) update();
   dialog.classList.toggle("atlas", atlas);
   article.innerHTML = html;
@@ -1289,6 +1304,46 @@ function testBrowser() {
   }
   draw();
 }
+function finalePortrait(){
+  const svg=$("finaleMilo"), defs=$("world").querySelector("defs").cloneNode(true),
+    portrait=$("pose").cloneNode(true), renamed=new Map();
+  for(const element of defs.querySelectorAll("[id]")){
+    const original=element.id;const id="finale-"+original;renamed.set(original,id);element.id=id;
+  }
+  for(const element of [portrait,...portrait.querySelectorAll("*")]){
+    // Reuse Milo's original drawing, not the live simulation transforms.
+    if(element.id){element.removeAttribute("id");element.removeAttribute("transform");element.removeAttribute("style");}
+    for(const attr of [...element.attributes]){
+      const value=attr.value.replace(/url\(#([^)]*)\)/g,(m,key)=>renamed.has(key)?"url(#"+renamed.get(key)+")":m);
+      if(value!==attr.value)element.setAttribute(attr.name,value);
+    }
+  }
+  svg.append(defs,portrait);
+}
+function showFinale(){
+  if(freeLab||!campaignComplete(data.solved))return;
+  const r=careerSummary(data.solved);
+  popup(`<div class="ending">
+    <div class="endingScene" aria-hidden="true">
+      <div class="endingLight"></div>
+      <div class="endingMedal"><span>∞</span></div>
+      <svg id="finaleMilo" viewBox="-180 -260 330 288" stroke="#492f2d" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"></svg>
+      <div class="endingSparks">${Array.from({length:8},(_,i)=>'<i style="--spark:'+i+'"></i>').join("")}</div>
+    </div>
+    <h2>Shift complete!</h2><p class="endingLine">Milo fixed the whole lab. Now for a well-earned piece of cheese.</p>
+    <dl class="careerStats"><div><dt>Missions</dt><dd>${r.cleared}/${levels.length}</dd></div>
+      <div><dt>Stars</dt><dd class="stars">★ ${r.stars}/${levels.length*3}</dd></div>
+      <div><dt>Size targets</dt><dd>${r.compact}/${levels.length}</dd></div>
+      <div><dt>Speed targets</dt><dd>${r.fast}/${levels.length}</dd></div></dl>
+    ${r.legacy?'<p class="endingLegacy">'+r.legacy+' earlier clearance'+(r.legacy===1?'':'s')+' can be recertified for new stars.</p>':""}
+    <div class="endingActions"><button id="endingMap" class="primary">${icon("map")} Mission map</button><button id="endingLab">${icon("edit")} Free lab</button></div>
+  </div>`);
+  dialog.classList.add("finaleDialog");
+  finalePortrait();
+  $("endingMap").onclick=()=>{mapFilter="all";map();};
+  $("endingLab").onclick=enterLab;
+}
+
 function map() {
   if(freeLab){if(canLeaveTemporary())title();return;}
   const overview = campaignOverview(data.solved);
@@ -1300,25 +1355,27 @@ function map() {
       const missing = missingWings(k,data.solved);
       const locked = !group.some(unlocked), here = l.wing === k;
       const complete = group.filter(x=>data.solved[x.i]).length;
+      const final = !!first.finale;
       const wingStars = group.reduce((n,x)=>n+starCount(x.i,data.solved[x.i]),0);
       const dots = shown.map(x => {
         const done = !!data.solved[x.i], revised = data.solved[x.i]?.legacy, active = unlocked(x);
         return `<button data-level="${x.i}" aria-label="${pad(x.number)} ${x.name}" title="${x.name}${revised?" · Revised mission, replay recommended":""}" class="${done?"cleared":active?"ready":""} ${l===x?"here":""}" ${active?"":"disabled"}>
           <span class="address">${pad(x.number)}${done?'<strong class="stars">'+stars(x.i)+"</strong>":""}</span><span class="missionName">${x.name}</span></button>`;
       }).join("");
-      return `<section class="wing themedWing ${locked?"locked":""} ${here?"current":""}" data-wing-theme="${theme.id}" style="${styleText(theme)}"><div class="wingName"><span class="wingBadge ${theme.sprite>=0?"apparatus":"emblem"}" aria-hidden="true">${theme.sprite<0?emblem(theme):""}</span><div class="wingLabel"><span>${name}</span>
-        <small>${locked?pad(first.number)+" – "+pad(first.number+5):complete+" / 6 · ★ "+wingStars+"/18"}</small></div></div>
-        <div>${missing.length&&!group.every(x=>data.solved[x.i])?'<div class="gate">'+icon("lock")+" Finish "+missing.join(" + ")+"</div>":""}
-        ${locked?"":'<div class="track '+(mapFilter==="all"?"":"filtered")+'">'+dots+"</div>"}</div></section>`;
+      return `<section class="wing themedWing ${final?"masterWing":""} ${locked?"locked":""} ${here?"current":""}" data-wing-theme="${theme.id}" style="${styleText(theme)}"><div class="wingName"><span class="wingBadge ${theme.sprite>=0?"apparatus":"emblem"}" aria-hidden="true">${theme.sprite<0?emblem(theme):""}</span><div class="wingLabel"><span>${name}</span>
+        <small>${locked?pad(first.number)+" – "+pad(group.at(-1).number):complete+" / "+group.length+" · ★ "+wingStars+"/"+(group.length*3)}</small></div></div>
+        <div>${missing.length&&!group.every(x=>data.solved[x.i])?'<div class="gate">'+icon("lock")+(final?"Finish all research wings · "+(wings.length-1-missing.length)+"/"+(wings.length-1):" Finish "+missing.join(" + "))+"</div>":""}
+        ${locked?"":'<div class="track '+(mapFilter==="all"?"":"filtered")+(final?" finalTrack":"")+'">'+dots+"</div>"}</div></section>`;
     }).join("");
   const filter = (key,label)=>`<button data-map-filter="${key}" aria-pressed="${mapFilter===key}">${label}</button>`;
   popup(`<div class="mapTitle"><div class="mapTools"><button id="home">${icon("home")} Title</button><button data-sound></button><small></small></div>
     <h2>Mission map <span>${overview.cleared} / ${levels.length} · <strong class="stars">★ ${overview.stars}/${levels.length*3}</strong></span></h2>
     <progress value="${overview.cleared}" max="${levels.length}" aria-label="Completed missions"></progress>
-    <div class="mapFilters">${filter("all","All")}${filter("next","Next ("+overview.next+")")}${filter("optimize","Optimize ("+overview.optimize+")")}</div></div>
+    <div class="mapFilters">${filter("all","All")}${filter("next","Next ("+overview.next+")")}${filter("optimize","Optimize ("+overview.optimize+")")}${campaignComplete(data.solved)?'<button id="career" class="careerButton">Finale · Career</button>':""}</div></div>
     <div class="paths">${tracks || (mapFilter==="next"?"<p>All missions cleared.</p>":"<p>No cleared missions need optimization.</p>")}</div>`,true);
   article.querySelector(".mapTools small").textContent = practice?"Practice":guest?"Guest":data.name;
   $("home").onclick = ()=>{if(guest)location.assign("./");else title();};
+  if($("career"))$("career").onclick=showFinale;
   soundButtons();
   if (mapFilter==="all") article.querySelector(".current")?.scrollIntoView({block:"nearest"});
   article.querySelectorAll("[data-level]").forEach(b=>b.onclick=()=>openLevel(+b.dataset.level));
