@@ -19,7 +19,7 @@ jobs:
       - run: npm test
       - name: Check runtime syntax
         run: |
-          for f in app.js game.js saves.js slots.js trace.js sw.js scene.js engine.js levels.js cycles.js icons.js soundtrack.js targets.js; do
+          for f in app.js game.js saves.js slots.js trace.js rack.js sw.js scene.js engine.js levels.js cycles.js icons.js soundtrack.js targets.js; do
             node --check "$f"
           done
   deploy:
@@ -42,7 +42,7 @@ jobs:
       - name: Stage application
         run: |
           mkdir -p _site
-          cp index.html ui.css app.js game.js saves.js slots.js trace.js sw.js scene.js engine.js levels.js cycles.js icons.js soundtrack.js targets.js manifest.webmanifest icon.svg icon-*.png lab.webp *.mp3 _site/
+          cp index.html ui.css app.js game.js saves.js slots.js trace.js rack.js sw.js scene.js engine.js levels.js cycles.js icons.js soundtrack.js targets.js manifest.webmanifest icon.svg icon-*.png lab.webp *.mp3 _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

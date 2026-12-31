@@ -1,6 +1,8 @@
+import { rackGeometry } from "./rack.js?v=1.1.2";
 const el = (id) => document.getElementById(id);
 const labels = { in: "IN", out: "OUT" };
 const positions = { home: [721, 655], in: [350, 625], out: [1098, 625] };
+let storageScale = {};
 let current = "home",
   facing = 1,
   ram = {};
@@ -54,14 +56,10 @@ function bench(x, key, v) {
 // A contiguous bank of numbered cells. Keep the transfer point 100 units
 // below Milo so the same physical gesture works on either kind of storage.
 function rack(ram) {
-  const n = ram.N,
-    pitch = Math.min(151, 866 / n);
-  return Array.from({ length: n }, (_, i) => {
-    const x = 724 + (i - (n - 1) / 2) * pitch,
-      y = n > 6 ? 806 : 832;
-    positions["@" + i] = [x, y - 205];
-    const w = pitch - 5, scale = Math.min(.87, w / 112), label = Math.min(54, w * .62);
-    return `<g transform="translate(${x} ${y})" class="cell" data-watch="${i}" data-table="@${i}" aria-label="Cell ${i}">
+  return rackGeometry(ram.N).map(({i,x,y,pitch,w,scale,label}) => {
+    positions["@" + i] = [x,y - 205];
+    storageScale["@" + i] = scale;
+    return `<g transform="translate(${x} ${y})" class="cell" data-watch="${i}" data-table="@${i}" role="button" tabindex="0" aria-pressed="false" aria-label="Cell ${i}">
       <ellipse cy="18" rx="${pitch * 0.55}" ry="25" fill="#613013" opacity=".23"/>
       <rect x="${-w / 2}" y="-66" width="${w}" height="99" rx="14" fill="#244945" stroke="#1b3437" stroke-width="5"/>
       <rect class="surface" x="${-w / 2}" y="-84" width="${w}" height="49" rx="12" fill="#d2a460" stroke="#705038" stroke-width="5"/>
@@ -138,13 +136,13 @@ function interact(s, next, op) {
   const sample = el("benches").querySelector(
     '[data-table="' + table + '"] .sample',
   );
-  const layer = el("transfer");
+  const layer = el("transfer"), scale = storageScale[table] ?? 1;
   layer.innerHTML = `
  <ellipse id="pulse" cx="0" cy="142" rx="72" ry="19" fill="none" stroke="#fff9af" stroke-width="8"/>
  <g id="armMotion" fill="none" stroke-linecap="round">
  <path stroke="#51352a" stroke-width="33"/><path stroke="url(#coat)" stroke-width="24"/>
  </g>
- <g id="changed">${counter ? chip(next.ram[table], 0, 100) : ""}</g>
+ <g id="changed" transform="translate(0 100) scale(${scale})">${counter ? chip(next.ram[table], 0, 0) : ""}</g>
  <g id="placing">${deposit ? chip(s.hand, 0, 0) : ""}</g>
  <g id="lifting">${chip(counter ? next.hand : deposit && !swap ? null : incoming, 0, 0)}</g>
  <ellipse id="paw" rx="15" ry="13" fill="#ffb897" stroke="#573724" stroke-width="4"/>`;
@@ -168,7 +166,7 @@ function interact(s, next, op) {
     for (const path of arm) path.setAttribute("d", line);
     transform(el("paw"), `translate(${px} ${py})`);
     el("pulse").style.opacity = flash;
-    el("pulse").setAttribute("rx", 54 + 32 * touch);
+    el("pulse").setAttribute("rx", (54 + 32 * touch) * scale);
     if (op === "POP") sample.style.opacity = 1 - phase(u, 0.42, 0.55);
     if (deposit || counter) sample.style.opacity = swap ? 0 : 1 - touch;
     if (counter) el("changed").style.opacity = touch;
@@ -178,7 +176,7 @@ function interact(s, next, op) {
       const bounce = 7 * Math.sin(Math.PI * phase(u, 0.61, 0.8));
       transform(
         el("placing"),
-        `translate(${handX * (1 - t) + f * 44 * Math.sin(Math.PI * t)} ${-66 + 166 * t - 24 * Math.sin(Math.PI * t) - bounce}) rotate(${f * 12 * Math.sin(Math.PI * t)}) scale(${0.92 + 0.08 * t})`,
+        `translate(${handX * (1 - t) + f * 44 * Math.sin(Math.PI * t)} ${-66 + 166 * t - 24 * Math.sin(Math.PI * t) - bounce}) rotate(${f * 12 * Math.sin(Math.PI * t)}) scale(${0.92 + (scale - 0.92) * t})`,
       );
     }
     if (!deposit || swap) {
@@ -187,7 +185,7 @@ function interact(s, next, op) {
       const x = handX * t - (swap ? 92 : 28) * f * arc;
       transform(
         el("lifting"),
-        `translate(${x} ${100 - 166 * t - 31 * arc}) scale(${1 - 0.08 * t})`,
+        `translate(${x} ${100 - 166 * t - 31 * arc}) scale(${scale + (0.92 - scale) * t})`,
       );
       el("lifting").style.opacity = swap
         ? 1
@@ -216,6 +214,8 @@ export function display(s, input, reset = false) {
   if (s.hasStack) entries.unshift(["stack", s.stack]);
   if (ram !== s.ram) {
     ram = s.ram;
+    storageScale = {};
+    positions.home = [721,s.ram.N > 8 ? 566 : 655];
     el("benches").innerHTML = s.ram.N
       ? rack(s.ram)
       : entries

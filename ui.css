@@ -1913,3 +1913,163 @@ dialog.atlas {
 body:has(#title:not([hidden])) #reloadUpdate { display:none; }
 .slot .damaged { color:var(--gold); flex:1; padding-inline:.5em; font-size:.85em; }
 .slot:has(.damaged) { flex-wrap:wrap; }
+
+/* The room gets an unobstructed canvas. Tests and history have their own
+   compact rows, so controls never cover doors, cells or Milo. */
+#space {
+  container-type: normal;
+  grid-template-rows: auto minmax(0,1fr) auto;
+  grid-template-columns: minmax(0,1fr);
+  place-items: stretch;
+  min-height: 0;
+  min-width: 0;
+}
+#labTools {
+  display:flex;
+  align-items:center;
+  gap:.35rem;
+  grid-row:1;
+  margin-bottom:4px;
+  min-width:0;
+}
+#labTools:not(:has(#cases:not([hidden]), #memoryToggle:not([hidden]), #cycleToggle:not([hidden]))) { display:none; }
+#labTools :is(#cases,#memoryToggle,#cycleToggle) {
+  position:static;
+  height:2.1rem;
+  border-radius:9px;
+}
+#labTools #cases button { min-width:1.9rem; }
+#labTools #firstCase { min-width:3.4rem; }
+#labTools :is(#memoryToggle,#cycleToggle) { min-width:2.4rem; padding:.3rem; }
+#labCanvas {
+  grid-row:2;
+  position:relative;
+  container-type:size;
+  display:grid;
+  place-items:center;
+  min-width:0;
+  min-height:0;
+  overflow:hidden;
+}
+#lab #stage, #lab.indexed #stage {
+  width:min(100cqw,133.333cqh);
+  transform:none;
+}
+#scrubber:not([hidden]) {
+  grid-row:3;
+  position:static;
+  width:min(100%,34rem);
+  justify-self:center;
+  margin-top:3px;
+  padding:0 .7rem;
+}
+#seek { height:clamp(25px,3.8dvh,34px); }
+#space:has(#scrubber:not([hidden])) :is(#cycles,#memoryView),
+#labCanvas :is(#cycles,#memoryView) {
+  padding:3px;
+  border-radius:13px;
+}
+#labCanvas :is(#cycles,#memoryView):not([hidden]) {
+  display:grid;
+  grid-template-rows:auto minmax(0,1fr);
+  grid-template-columns:minmax(0,1fr);
+  align-items:stretch;
+  justify-items:stretch;
+}
+#labCanvas :is(#cycles div,#memoryView .readout) {
+  position:static;
+  text-align:center;
+  line-height:1.7;
+  font-size:clamp(11px,3cqw,16px);
+  white-space:nowrap;
+}
+#labCanvas #cycles svg { min-height:0; }
+#memoryView .rackScroll {
+  display:flex;
+  flex-direction:column;
+  justify-content:safe center;
+  align-items:stretch;
+  min-height:0;
+  overflow:auto;
+  overscroll-behavior:contain;
+}
+#memoryView .rackBanks {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  align-items:start;
+  width:100%;
+  max-width:42rem;
+  gap:4px 12px;
+  margin:auto;
+}
+#memoryView .rackScroll table {
+  width:100%;
+  min-width:calc(3.6em + var(--cells) * 2.12em);
+  margin:0;
+  border-spacing:clamp(2px,.55cqw,5px);
+  font-size:clamp(12px,min(3.2cqw,8cqh),21px);
+}
+#memoryView .rackScroll th { width:3.1em; }
+#memoryView .rackScroll td { height:clamp(18px,8cqh,32px); }
+#memoryView .rackScroll tr:first-child td { height:clamp(18px,7cqh,27px); }
+#memoryView .rackScroll tr:nth-child(2) td { background:#173346; color:#b0c5d0; }
+#memoryView .rackScroll tr:nth-child(2) td.address { color:var(--gold); }
+#editor, #scroll, #blocks, #lab { min-height:0; }
+#lab header .grow { min-width:0; }
+#work footer { min-width:0; }
+@media (max-aspect-ratio:1/1) {
+  #game {
+    grid-template-rows:minmax(0,50fr) minmax(0,50fr);
+    gap:6px;
+  }
+  #game:has(#lab.indexed) { grid-template-rows:minmax(0,55fr) minmax(0,45fr); }
+  #game:has(#lab.stackLab) { grid-template-rows:minmax(0,53fr) minmax(0,47fr); }
+}
+@media (max-width:500px) and (orientation:portrait) {
+  :root { --row:clamp(35px,5.9dvh,42px); }
+  #lab header { gap:.45rem; }
+  #lab header h1 { font-size:clamp(13px,3.75vw,17px); line-height:1.17; }
+  #lab #where { font-size:clamp(9px,2.4vw,11px); letter-spacing:.06em; line-height:1.15; display:block; }
+  #lab #map,#lab #hint { border-radius:10px; height:2.5rem; width:2.5rem; flex:none; }
+  #labTools { margin-bottom:1px; }
+  #labTools :is(#cases,#memoryToggle,#cycleToggle) { height:2rem; }
+  #labTools #cases button { min-width:1.9rem; }
+  #work { grid-template-columns:minmax(0,1fr) clamp(92px,25vw,120px); }
+  #editor header, aside > small { height:2.35rem; padding-inline:.4rem; }
+  #editor header small { letter-spacing:.07em; font-size:.7rem; }
+  #blocks { gap:.35rem; padding:.35rem; }
+  #lines { padding-top:.35rem; padding-bottom:1.1rem; }
+  #work footer { gap:.25rem; padding:.35rem; }
+  #work footer button { height:2.55em; padding-inline:.3em; }
+  #status { min-height:1.75rem; padding:.3em .55em; }
+  #guide { margin:.25rem; }
+  #registers { gap:3px; }
+  .reg button { min-height:2.5em; padding:.35em .12em; }
+  #trays { gap:.3em; }
+  #trays > div { padding:2px 6px; border-radius:8px; gap:.3em; }
+  #trays :is(#input,#output) { min-height:1.65rem; }
+  #trays .token { height:1.65em; min-width:1.65em; padding-inline:.25em; font-size:.84rem; }
+}
+@media (max-height:520px) and (orientation:landscape) {
+  #game { padding-top:max(4px,env(safe-area-inset-top)); padding-bottom:max(4px,env(safe-area-inset-bottom)); }
+  #labTools { margin-bottom:1px; }
+  #labTools :is(#cases,#memoryToggle,#cycleToggle) { height:2rem; }
+  #lab #where { display:block; line-height:1.15; font-size:.75rem; }
+  #lab h1 { font-size:clamp(12px,2vw,15px); line-height:1.15; }
+  #labCanvas #memoryView .rackScroll td { height:18px; }
+  #labCanvas #memoryView .rackScroll tr:first-child td { height:17px; }
+  #labCanvas #memoryView .rackScroll table { border-spacing:2px; }
+}
+@container (max-width:210px) {
+  #editor header small { display:none; }
+  #editor header .grow { min-width:0; }
+}
+
+/* Only place banks side by side when both have room for their values. */
+@container (min-width:900px) {
+  #memoryView .rackBanks:has(table + table) {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    max-width:72rem;
+  }
+}
+#world .cell:focus-visible .surface { stroke:var(--mint); stroke-width:9; }

@@ -41,7 +41,7 @@ export const playlists = {
 export const themeFor = wing => branchThemes[wing] || "lab";
 const fade = 1.2;
 const minimumSession = 210;
-const maxDecoded = 3;
+
 
 // MP3 decoders can differ slightly at the two copies of a guard region.
 // Repair the very end with the actual decoded samples preceding loopStart.
@@ -67,64 +67,72 @@ export function sealLoop(buffer, track) {
   return {start:start/rate,length:length/rate};
 }
 
+// Keep at most two decoded music buffers alive: current + next OR
+// current + fading-out. Serializing decodes also prevents bursts of
+// allocated PCM when the player quickly switches between branches.
 export class Soundtrack {
   constructor(context, decode) {
     this.context = context;
     this.decode = decode;
-    this.buffers = new Map();
     this.group = null;
     this.active = null;
+    this.retiring = null;
+    this.candidate = null;
     this.pending = null;
     this.token = 0;
+    this.decodeTail = Promise.resolve();
+  }
+
+  discardPreparation() {
+    this.token++;
+    this.pending = null;
+    this.cancelCandidate();
+  }
+
+  cancelCandidate() {
+    this.candidate?.controller.abort();
+    this.candidate = null;
   }
 
   load(scene) {
-    let promise = this.buffers.get(scene);
-    if (promise) {
-      this.buffers.delete(scene);
-      this.buffers.set(scene, promise);
-      return promise;
-    }
-    promise = Promise.resolve().then(() => this.decode(tracks[scene].file))
-      .then(buffer => { sealLoop(buffer, tracks[scene]); return buffer; })
-      .catch(error => {
-        if (this.buffers.get(scene) === promise) this.buffers.delete(scene);
-        throw error;
-      });
-    this.buffers.set(scene, promise);
-    this.trim(scene);
-    return promise;
-  }
-
-  trim(keep) {
-    // Compressed assets are in the PWA cache; avoid holding seven
-    // uncompressed stereo tracks in memory on a phone.
-    for (const scene of this.buffers.keys()) {
-      if (this.buffers.size <= maxDecoded) break;
-      if (scene !== keep && scene !== this.active?.scene &&
-          scene !== this.pending?.scene) this.buffers.delete(scene);
-    }
-  }
-
-  preload() {
-    this.load("title").catch(() => {});
-    this.load("lab").catch(() => {});
+    if (this.active?.scene === scene) return Promise.resolve(this.active.source.buffer);
+    if (this.candidate?.scene === scene) return this.candidate.promise;
+    this.cancelCandidate();
+    const controller = new AbortController();
+    const record = {scene,controller,promise:null};
+    const cancelled = () => controller.signal.aborted;
+    record.promise = this.decodeTail.then(async () => {
+      if (cancelled()) return null;
+      // The old source still owns its buffer during the crossfade.
+      if (this.retiring) await this.retiring.done;
+      if (cancelled()) return null;
+      const buffer = await this.decode(tracks[scene].file,controller.signal);
+      if (cancelled()) return null;
+      sealLoop(buffer,tracks[scene]);
+      return buffer;
+    }).catch(error => {
+      if (cancelled()) return null;
+      if (this.candidate === record) this.candidate = null;
+      throw error;
+    });
+    this.decodeTail = record.promise.then(() => undefined, () => undefined);
+    this.candidate = record;
+    return record.promise;
   }
 
   select(group) {
     if (!Object.hasOwn(playlists, group)) group = "lab";
     if (this.group !== group) {
-      this.token++;
-      this.pending = null;
+      this.discardPreparation();
       this.group = group;
     }
     if (this.active?.group === group) return Promise.resolve();
-    return this.switchTo(group, 0);
+    return this.switchTo(group,0);
   }
 
-  nextRotation(group, length, now) {
+  nextRotation(group,length,now) {
     return playlists[group].length === 1 ? Infinity
-      : now + length * Math.max(2, Math.ceil(minimumSession / length));
+      : now + length * Math.max(2,Math.ceil(minimumSession/length));
   }
 
   tick() {
@@ -136,7 +144,7 @@ export class Soundtrack {
     const remaining = active.rotationAt - now;
     const next = (active.index + 1) % playlists[active.group].length;
     if (remaining <= fade) {
-      return this.switchTo(active.group, next).catch(error => {
+      return this.switchTo(active.group,next).catch(error => {
         if (this.active === active) active.retryAt = this.context.currentTime + 20;
         throw error;
       });
@@ -146,49 +154,60 @@ export class Soundtrack {
     });
   }
 
-  switchTo(group, index) {
+  retire(previous,now) {
+    let finish;
+    const record = {done:new Promise(resolve => {finish=resolve;})};
+    this.retiring = record;
+    const source = previous.source, gain = previous.gain;
+    source.onended = () => {
+      source.onended = null;
+      source.disconnect();
+      gain.disconnect();
+      if (this.retiring === record) this.retiring = null;
+      finish();
+    };
+    const level = tracks[previous.scene].gain *
+      Math.max(0,Math.min(1,(now-previous.since)/fade));
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setValueAtTime(level,now);
+    gain.gain.linearRampToValueAtTime(0,now+fade);
+    source.stop(now+fade+.01);
+  }
+
+  switchTo(group,index) {
     if (this.pending?.group === group && this.pending.index === index)
       return this.pending.promise;
     const scene = playlists[group][index];
     const token = ++this.token;
     const promise = this.load(scene).then(buffer => {
-      if (this.token !== token || this.group !== group) return;
-      const track = tracks[scene];
-      const sampleRate = buffer.sampleRate;
-      const start = Math.round(track.start * sampleRate) / sampleRate;
-      const length = Math.round(track.length * sampleRate) / sampleRate;
+      if (!buffer || this.token !== token || this.group !== group) return;
+      const track = tracks[scene], sampleRate = buffer.sampleRate;
+      const start = Math.round(track.start*sampleRate)/sampleRate;
+      const length = Math.round(track.length*sampleRate)/sampleRate;
       if (start + length > buffer.duration) throw Error("Incomplete soundtrack");
       const context = this.context, now = context.currentTime;
-      const rotationAt = this.nextRotation(group, length, now);
+      const rotationAt = this.nextRotation(group,length,now);
       if (this.active?.scene === scene) {
-        Object.assign(this.active, {group,index,rotationAt});
+        Object.assign(this.active,{group,index,rotationAt});
         return;
       }
-      const source = context.createBufferSource();
+      const source = context.createBufferSource(), gain = context.createGain();
       source.buffer = buffer;
       source.loop = true;
       source.loopStart = start;
-      source.loopEnd = start + length;
-      const gain = context.createGain();
-      gain.gain.setValueAtTime(0, now);
-      gain.gain.linearRampToValueAtTime(track.gain, now + fade);
+      source.loopEnd = start+length;
+      gain.gain.setValueAtTime(0,now);
+      gain.gain.linearRampToValueAtTime(track.gain,now+fade);
       source.connect(gain).connect(context.destination);
-      source.onended = () => { source.disconnect(); gain.disconnect(); };
-      source.start(now, start);
+      source.onended = () => {source.onended=null;source.disconnect();gain.disconnect();};
+      source.start(now,start);
       const previous = this.active;
       this.active = {group,index,scene,source,gain,since:now,rotationAt};
-      if (previous) {
-        const old = previous.gain.gain;
-        const level = tracks[previous.scene].gain *
-          Math.max(0, Math.min(1, (now - previous.since) / fade));
-        old.cancelScheduledValues(now);
-        old.setValueAtTime(level, now);
-        old.linearRampToValueAtTime(0, now + fade);
-        previous.source.stop(now + fade + .01);
-      }
+      // The candidate is now owned solely by the playing source.
+      if (this.candidate?.scene === scene) this.candidate = null;
+      if (previous) this.retire(previous,now);
     }).finally(() => {
       if (this.token === token) this.pending = null;
-      this.trim();
     });
     this.pending = {group,index,scene,promise};
     return promise;

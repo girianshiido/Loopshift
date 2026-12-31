@@ -11,7 +11,7 @@
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icon-180.png" />
     <link rel="icon" href="icon.svg" />
-    <link rel="stylesheet" href="ui.css?v=1.1.1" />
+    <link rel="stylesheet" href="ui.css?v=1.1.2" />
   </head>
   <body>
     <div id="title">
@@ -25,7 +25,7 @@
         </div>
       </div>
       <div id="utilities">
-        <small>v1.1.1</small>
+        <small>v1.1.2</small>
         <button id="install">Install</button>
         <button id="update">Update</button>
         <button data-sound aria-label="Sound"></button>
@@ -48,6 +48,53 @@
           <button id="hint" title="Hint" aria-label="Hint"></button>
         </header>
         <div id="space">
+          <div id="labTools">
+          <div id="cases" role="group" aria-label="Test cases" hidden>
+            <button
+              id="prevCase"
+              aria-label="Previous test"
+              title="Previous test"
+            >
+              ‹
+            </button>
+            <button
+              id="firstCase"
+              aria-label="First test"
+              title="Return to the first test"
+            ></button>
+            <button id="nextCase" aria-label="Next test" title="Next test">
+              ›
+            </button>
+          </div>
+            <div class="grow"></div>
+          <button id="memoryToggle" hidden aria-pressed="false" aria-label="Show memory" title="Show memory">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+              <rect x="2" y="4" width="20" height="16" rx="3"/>
+              <path d="M2 12h20M9 4v16m6-16v16"/>
+            </svg>
+          </button>
+          <button
+            id="cycleToggle"
+            hidden
+            aria-pressed="false"
+            aria-label="Show cycles"
+            title="Show cycles"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+            >
+              <path d="M5 14 Q4 7 10 5 M15 5 Q21 7 20 14 M17 19 Q12 22 7 19" />
+              <circle cx="12" cy="5" r="3" />
+              <circle cx="5" cy="17" r="3" />
+              <circle cx="19" cy="17" r="3" />
+            </svg>
+          </button>
+          </div>
+          <div id="labCanvas">
           <div id="stage">
             <img src="lab.webp" alt="Milo’s laboratory" draggable="false" />
             <svg viewBox="0 0 1448 1086" id="world">
@@ -231,53 +278,11 @@
           </div>
           <div id="cycles" hidden></div>
           <div id="memoryView" hidden></div>
-          <button id="memoryToggle" hidden aria-pressed="false" aria-label="Show memory" title="Show memory">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
-              <rect x="2" y="4" width="20" height="16" rx="3"/>
-              <path d="M2 12h20M9 4v16m6-16v16"/>
-            </svg>
-          </button>
+          </div>
           <label id="scrubber" hidden>
             <input id="seek" type="range" min="0" max="0" value="0" aria-label="Execution history"/>
             <span id="position"></span>
           </label>
-          <div id="cases" role="group" aria-label="Test cases" hidden>
-            <button
-              id="prevCase"
-              aria-label="Previous test"
-              title="Previous test"
-            >
-              ‹
-            </button>
-            <button
-              id="firstCase"
-              aria-label="First test"
-              title="Return to the first test"
-            ></button>
-            <button id="nextCase" aria-label="Next test" title="Next test">
-              ›
-            </button>
-          </div>
-          <button
-            id="cycleToggle"
-            hidden
-            aria-pressed="false"
-            aria-label="Show cycles"
-            title="Show cycles"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-            >
-              <path d="M5 14 Q4 7 10 5 M15 5 Q21 7 20 14 M17 19 Q12 22 7 19" />
-              <circle cx="12" cy="5" r="3" />
-              <circle cx="5" cy="17" r="3" />
-              <circle cx="19" cy="17" r="3" />
-            </svg>
-          </button>
         </div>
         <div id="registers" hidden></div>
         <div id="trays">
@@ -352,6 +357,6 @@
       <article></article>
     </dialog>
     <button id="reloadUpdate" hidden>Reload to update</button>
-    <script type="module" src="game.js?v=1.1.1"></script>
+    <script type="module" src="game.js?v=1.1.2"></script>
   </body>
 </html>

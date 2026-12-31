@@ -1,3 +1,4 @@
+import { rackBanks } from "./rack.js?v=1.1.2";
 // States are immutable between steps. Keep a single batch, including any
 // later frames when the player rewinds. Code and test changes start afresh.
 export class Trace {
@@ -24,8 +25,8 @@ export class Trace {
 }
 
 export function memoryView(cells, state, previous, active, watched = new Set()) {
-  const row = (label, read, style) =>
-    `<tr><th scope="row">${label}</th>${cells.map((_, i) =>
+  const row = (bank, label, read, style) =>
+    `<tr><th scope="row">${label}</th>${bank.map(i =>
       `<td class="${style(i)}" data-watch="${i}">${read(i) ?? "·"}</td>`
     ).join("")}</tr>`;
   const live = (i) => state.ram["@" + i];
@@ -38,12 +39,14 @@ export function memoryView(cells, state, previous, active, watched = new Set()) 
   const action = state.readOnlyRack ? "Pause on read" : "Pause on change";
   const button = i => `<button aria-pressed="${watched.has(i)}" aria-label="${action} at cell ${i}" title="${action} at cell ${i}">${i}</button>`;
   const value = active == null ? "" : `[${active}] = ${live(active) ?? "·"}`;
+  const banks = rackBanks(cells.length);
+  const tables = banks.map(bank => `<table aria-label="Rack memory ${bank[0]}–${bank.at(-1)}" style="--cells:${bank.length}"><tbody>
+    ${row(bank, "Index", button, mark)}
+    ${row(bank, "Start", i => cells[i], mark)}
+    ${row(bank, "Now", live, style)}
+    </tbody></table>`).join("");
   return `<div class="readout"><span>${value}</span> Hand ${state.hand ?? "–"}</div>
-    <div class="rackScroll"><table aria-label="Rack memory" style="min-width:${cells.length * 2.8 + 4.4}em"><tbody>
-    ${row("Index", button, mark)}
-    ${row("Start", i => cells[i], mark)}
-    ${row("Now", live, style)}
-    </tbody></table></div>`;
+    <div class="rackScroll"><div class="rackBanks">${tables}</div></div>`;
 }
 
 // A read-only rack can only be observed on reads. On writable racks,

@@ -1,8 +1,8 @@
-import { Trace, memoryView, watchHit, BreakpointGate } from "./trace.js?v=1.1.1";
-import { cycleDiagram, routeDiagram } from "./cycles.js?v=1.1.1";
-import { targets } from "./targets.js?v=1.1.1";
-import { grid, erase, put, size, gaps, closeGaps, remapBreakpoints } from "./slots.js?v=1.1.1";
-import { levels, wings, readTree, available, missingWings, wingLevels, missionOrder, nextMission } from "./levels.js?v=1.1.1";
+import { Trace, memoryView, watchHit, BreakpointGate } from "./trace.js?v=1.1.2";
+import { cycleDiagram, routeDiagram } from "./cycles.js?v=1.1.2";
+import { targets } from "./targets.js?v=1.1.2";
+import { grid, erase, put, size, gaps, closeGaps, remapBreakpoints } from "./slots.js?v=1.1.2";
+import { levels, wings, readTree, available, missingWings, wingLevels, missionOrder, nextMission } from "./levels.js?v=1.1.2";
 import {
   start,
   step,
@@ -11,16 +11,16 @@ import {
   branches,
   memory,
   writable,
-} from "./engine.js?v=1.1.1";
-import { icon, help } from "./icons.js?v=1.1.1";
-import { display, travel } from "./scene.js?v=1.1.1";
+} from "./engine.js?v=1.1.2";
+import { icon, help } from "./icons.js?v=1.1.2";
+import { display, travel } from "./scene.js?v=1.1.2";
 const $ = (id) => document.getElementById(id);
 const dialog = document.querySelector("dialog"),
   article = document.querySelector("article");
 const pad = (n) => String(n).padStart(2, "0");
-import { campaigns, fresh, imported, exported, resume, resumePlan, recoverDamaged } from "./saves.js?v=1.1.1";
-import { themeFor } from "./soundtrack.js?v=1.1.1";
-import { soundButtons, cue, notice, musicScene, updateGuard } from "./app.js?v=1.1.1";
+import { campaigns, fresh, imported, exported, resume, resumePlan, recoverDamaged } from "./saves.js?v=1.1.2";
+import { themeFor } from "./soundtrack.js?v=1.1.2";
+import { soundButtons, cue, notice, musicScene, updateGuard } from "./app.js?v=1.1.2";
 const params = new URLSearchParams(location.search);
 const practice = params.has("practice");
 const guest = practice || params.has("guest");
@@ -82,6 +82,8 @@ function openLevel(i) {
   $("cases").hidden = l.tests.length < 2;
   $("cycleToggle").hidden = !l.permutation && !l.linked;
   $("memoryToggle").hidden = !l.indexed;
+  $("memoryView").replaceChildren();
+  delete $("memoryView").dataset.address;
   setView("lab");
   reset(l.tests[0]);
   if (data.solved[l.i]?.legacy) { msg = "Revised mission · replay for updated stars."; update(); }
@@ -212,20 +214,27 @@ function registers(active) {
   const address = live ?? (s.place.startsWith("@") ? Number(s.place.slice(1)) : null);
   if (!$("memoryView").hidden) {
     const view = $("memoryView"), old = view.querySelector(".rackScroll");
-    const left = old?.scrollLeft ?? 0;
+    const left = old?.scrollLeft ?? 0, top = old?.scrollTop ?? 0;
+    const focus = view.contains(document.activeElement) ? document.activeElement.closest("[data-watch]")?.dataset.watch : null;
     const prior = view.dataset.address;
     view.innerHTML = memoryView(test.cells, s, trace.frames[trace.index - 1], address, watched);
     const scroll = view.querySelector(".rackScroll");
     scroll.scrollLeft = left;
+    scroll.scrollTop = top;
     if (address != null && prior !== String(address)) {
       const cell = scroll.querySelector(`[data-watch="${address}"]`);
       if (cell) {
         const bounds = scroll.getBoundingClientRect(), rect = cell.getBoundingClientRect();
         if (rect.left < bounds.left) scroll.scrollLeft += rect.left - bounds.left;
         else if (rect.right > bounds.right) scroll.scrollLeft += rect.right - bounds.right;
+        const table = cell.closest("table")?.getBoundingClientRect() ?? rect;
+        const vertical = table.height <= bounds.height ? table : rect;
+        if (vertical.top < bounds.top) scroll.scrollTop += vertical.top - bounds.top;
+        else if (vertical.bottom > bounds.bottom) scroll.scrollTop += vertical.bottom - bounds.bottom;
       }
     }
     view.dataset.address = address ?? "";
+    if (focus != null && !playing) view.querySelector(`[data-watch="${focus}"] button`)?.focus({preventScroll:true});
   } else if (!$("cycles").hidden) {
     $("cycles").innerHTML = l.linked
       ? routeDiagram(test, address, s, watched)
@@ -253,6 +262,7 @@ function registers(active) {
   for (const cell of $("benches").querySelectorAll(".cell")) {
     const index = Number(cell.dataset.table.slice(1));
     cell.classList.toggle("watched", watched.has(index));
+    cell.setAttribute("aria-pressed",String(watched.has(index)));
     cell.classList.toggle("lit", cell.dataset.table === "@" + live);
     cell.classList.toggle(
       "inspected",
@@ -277,8 +287,20 @@ $("space").addEventListener("click", (e) => {
   else watched.add(index);
   const fromKeyboard = e.detail === 0;
   update();
-  if (fromKeyboard)
-    $("memoryView").querySelector(`[data-watch="${index}"] button`)?.focus();
+  if (fromKeyboard && !$("memoryView").hidden)
+    $("memoryView").querySelector(`[data-watch="${index}"] button`)?.focus({preventScroll:true});
+});
+$("space").addEventListener("keydown", e => {
+  const cell = e.target.closest("#world .cell");
+  if (cell && ["Enter"," "].includes(e.key)) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.repeat || !l.indexed || drag) return;
+    const index = Number(cell.dataset.watch);
+    if (watched.has(index)) watched.delete(index);
+    else watched.add(index);
+    update();
+  }
 });
 const views = [
   ["memoryView", "memoryToggle", "Show memory"],
@@ -308,6 +330,8 @@ function selectCase(delta) {
     ? (tests.indexOf(test) + delta + tests.length) % tests.length
     : 0;
   reset(tests[i]);
+  const scroll = $("memoryView").querySelector(".rackScroll");
+  if (scroll) scroll.scrollTop = scroll.scrollLeft = 0;
 }
 $("prevCase").onclick = () => selectCase(-1);
 $("nextCase").onclick = () => selectCase(1);
@@ -947,7 +971,7 @@ function enter(slot, create = false) {
 }
 function playLevel(index) {
   onTitle = false;
-  $("space").prepend($("stage"));
+  $("labCanvas").prepend($("stage"));
   $("title").hidden = true;
   $("game").hidden = false;
   openLevel(index);
@@ -1285,6 +1309,7 @@ document.addEventListener("keydown", (e) => {
     render();
   } else if (drag) return;
   else if (k === " ") {
+    if (e.target.closest("#memoryView button, #seek")) return;
     e.preventDefault();
     if (!e.repeat) play();
   } else if (k === "f10") {

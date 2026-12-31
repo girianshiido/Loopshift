@@ -1,5 +1,5 @@
-import { icon } from "./icons.js?v=1.1.1";
-import { Soundtrack } from "./soundtrack.js?v=1.1.1";
+import { icon } from "./icons.js?v=1.1.2";
+import { Soundtrack } from "./soundtrack.js?v=1.1.2";
 const $ = id => document.getElementById(id);
 let timer;
 export function notice(text) {
@@ -32,9 +32,13 @@ function wake() {
   if (!context) {
     const Audio = window.AudioContext || window.webkitAudioContext;
     if (!Audio) return;
-    try { context = new Audio(); } catch { return; }
+    // Mobile/low-memory devices decode stereo PCM at 32 kHz rather than
+    // retaining ~48 kHz buffers. Unsupported rates fall back to native.
+    const compactAudio = matchMedia("(pointer:coarse)").matches ||
+      (navigator.deviceMemory != null && navigator.deviceMemory <= 4);
+    try { context = compactAudio ? new Audio({sampleRate:32000}) : new Audio(); }
+    catch { try { context = new Audio(); } catch { return; } }
     music = new Soundtrack(context, decode);
-    music.preload();
   }
   if (context.state !== "running") context.resume().catch(() => {});
   music.select(scene).catch(() => {});
@@ -45,10 +49,12 @@ function wake() {
       .finally(() => { loadingEffects = null; });
   }
 }
-async function decode(file) {
-  const response = await fetch(file);
+async function decode(file, signal) {
+  const response = await fetch(file,{signal});
   if (!response.ok) throw Error("Audio unavailable");
-  return context.decodeAudioData(await response.arrayBuffer());
+  const bytes = await response.arrayBuffer();
+  if (signal?.aborted) throw new DOMException("Aborted","AbortError");
+  return context.decodeAudioData(bytes);
 }
 export function soundButtons() {
   for (const b of document.querySelectorAll("[data-sound]")) {
@@ -58,7 +64,7 @@ export function soundButtons() {
     b.onclick = () => {
       muted = !muted;
       try { localStorage.setItem("loopshift-muted", muted ? "1" : "0"); } catch {}
-      if (muted) context?.suspend().catch(() => {});
+      if (muted) { music?.discardPreparation(); context?.suspend().catch(() => {}); }
       else wake();
       soundButtons();
     };
@@ -69,7 +75,7 @@ document.addEventListener("pointerdown", gesture);
 document.addEventListener("click", gesture);
 document.addEventListener("keydown", gesture);
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) context?.suspend().catch(() => {});
+  if (document.hidden) { music?.discardPreparation(); context?.suspend().catch(() => {}); }
   else if (context) wake();
 });
 soundButtons();

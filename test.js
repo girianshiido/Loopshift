@@ -996,3 +996,33 @@ assert.equal(gate.check(firstFrame,gc,gm),true);
 assert.equal(gate.check({...loopFrame,done:true},gc,gm),false);
 console.log("Reliability: damaged-slot isolation, recovery, resume, breakpoint relocation and initial-frame pause passed.");
 }
+
+// Rack layout preserves every address in bank order, and all sample
+// transfer points and labels stay inside the original scene.
+import { rackBanks, rackGeometry } from "./rack.js";
+for (let n=1;n<=16;n++) {
+  const banks = rackBanks(n), cells = rackGeometry(n);
+  assert.deepEqual(banks.flat(),Array.from({length:n},(_,i)=>i));
+  assert(banks.every(bank=>bank.length<=8));
+  assert.equal(cells.length,n);
+  assert.equal(new Set(cells.map(({x,y})=>x+":"+y)).size,n);
+  for (const cell of cells) {
+    assert(cell.x-cell.w/2>=0 && cell.x+cell.w/2<=1448);
+    assert(cell.y-205>=0 && cell.y+35<=1086);
+    assert(cell.scale>0 && cell.scale<=1);
+  }
+  for (const bank of banks) {
+    for(let i=1;i<bank.length;i++) {
+      const a=cells[bank[i-1]],b=cells[bank[i]];
+      assert.equal(a.y,b.y);
+      assert(b.x-a.x>=a.w);
+    }
+  }
+  const state={ram:Object.fromEntries(cells.map(({i})=>["@"+i,i-8])),hand:7};
+  const page=memoryView(cells.map(({i})=>i),state,null,n-1,new Set([n-1]));
+  assert.equal((page.match(/<table aria-label="Rack memory /g)||[]).length,banks.length);
+  assert.equal((page.match(/data-watch="/g)||[]).length,3*n);
+  assert(page.includes('aria-pressed="true"'));
+}
+assert.deepEqual(rackBanks(16).map(bank=>bank.length),[8,8]);
+console.log("Responsive rack banks, addresses, transfers and inspector watchpoints passed.");
